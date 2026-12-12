@@ -28,8 +28,7 @@ export default defineNuxtConfig({
       ],
       link: [
         // fonts are self-hosted (assets/css/fonts.css): no third-party request, works on a slow network
-        { rel: 'preload', href: '/fonts/unbounded-cyrillic-2.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
-        { rel: 'preload', href: '/fonts/manrope-cyrillic-0.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
+        { rel: 'preload', href: '/fonts/sf-pro-expanded.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
       ],
     },
   },
