@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { roadmapSteps } from '~/mocks/ai'
-import RoadmapStepper from '~/components/domain/task/RoadmapStepper.vue'
-import AiHintPanel from '~/components/domain/task/AiHintPanel.vue'
 
 definePageMeta({ layout: 'entrepreneur' })
 
@@ -80,245 +78,201 @@ function syncStepQuery() {
   })
 }
 
-onMounted(() => {
+onMounted(async () => {
+  if (!tasks.loaded) await tasks.fetchAll()
   if (!taskId.value || !tasks.byId(taskId.value)) {
-    const created = tasks.createDraft()
-    navigateTo(`/entrepreneur/tasks/roadmap?id=${created.id}&step=1`, { replace: true })
+    const created = await tasks.createDraft()
+    await navigateTo(`/entrepreneur/tasks/roadmap?id=${created.id}&step=1`, { replace: true })
     return
   }
   syncStepQuery()
 })
 
-function saveStep() {
+async function saveStep() {
   if (!taskId.value) return
-  tasks.updateTask(taskId.value, { ...form })
-  tasks.runAiReview(taskId.value)
+  await tasks.updateTask(taskId.value, { ...form })
+  await tasks.runAiReview(taskId.value)
 }
 
-function goTo(index: number) {
-  saveStep()
+async function goTo(index: number) {
+  await saveStep()
   stepIndex.value = index
   maxReached.value = Math.max(maxReached.value, index)
   syncStepQuery()
 }
 
-function next() {
-  saveStep()
+async function next() {
+  await saveStep()
   if (stepIndex.value < roadmapSteps.length - 1) {
-    goTo(stepIndex.value + 1)
+    await goTo(stepIndex.value + 1)
     return
   }
-  publish(false)
+  await publish(false)
 }
 
-function prev() {
+async function prev() {
   if (stepIndex.value === 0) {
-    navigateTo('/entrepreneur/tasks/new')
+    await navigateTo('/entrepreneur/tasks/new')
     return
   }
-  goTo(stepIndex.value - 1)
+  await goTo(stepIndex.value - 1)
 }
 
-function publish(force = false) {
-  saveStep()
+async function publish(force = false) {
+  await saveStep()
   publishError.value = ''
-  const res = tasks.publish(taskId.value, force)
+  const res = await tasks.publish(taskId.value, force)
   if (!res.ok && res.reason === 'unrealistic') {
     publishError.value = 'AI: ТЗ нереалистично. Исправьте KPI/боль или опубликуйте принудительно.'
     return
   }
-  if (res.ok) navigateTo(`/entrepreneur/tasks/${taskId.value}`)
+  if (res.ok) await navigateTo(`/entrepreneur/tasks/${taskId.value}`)
 }
 </script>
 
 <template>
-  <div v-if="task" class="ctor">
-    <p class="eyebrow">Конструктор ТЗ / AI</p>
-    <h1 class="display">Сформулируем<br />точную задачу.</h1>
+  <section v-if="task" class="brief-page">
+    <div class="page-title">
+      <div class="eyebrow">КОНСТРУКТОР ТЗ / AI</div>
+      <h1>Сформулируем<br />точную задачу.</h1>
+    </div>
 
-    <RoadmapStepper
-      :steps="roadmapSteps"
-      :current-index="stepIndex"
-      :max-reached="maxReached"
-      @select="goTo"
-    />
+    <nav class="stepper" aria-label="Шаги конструктора ТЗ">
+      <button
+        v-for="(step, index) in roadmapSteps"
+        :key="step.key"
+        type="button"
+        :class="{ active: index === stepIndex, done: index < stepIndex }"
+        :disabled="index > Math.max(stepIndex, maxReached)"
+        :aria-current="index === stepIndex ? 'step' : undefined"
+        @click="goTo(index)"
+      >
+        <b>{{ String(index + 1).padStart(2, '0') }}</b>
+        <span>{{ step.label }}</span>
+      </button>
+    </nav>
 
-    <div class="ctor__grid">
-      <section class="ctor__card">
-        <p class="ctor__step">
+    <div class="brief-workspace">
+      <section class="question-panel">
+        <span class="question-index">
           {{ String(stepIndex + 1).padStart(2, '0') }} / {{ String(roadmapSteps.length).padStart(2, '0') }}
-        </p>
-        <h2 class="ctor__q">{{ current.question }}</h2>
-        <p class="ctor__sub">{{ current.subtitle }}</p>
+        </span>
+        <h2>{{ current.question }}</h2>
+        <p>{{ current.subtitle }}</p>
 
-        <div v-if="current.key === 'problem'" class="ctor__fields">
+        <div v-if="current.key === 'problem'" class="brief-fields">
           <div class="field">
-            <label>Название задачи</label>
-            <input v-model="form.title" maxlength="1000" placeholder="Авторазбор претензий" />
+            <label for="task-title">Название задачи</label>
+            <input id="task-title" v-model="form.title" maxlength="1000" placeholder="Авторазбор претензий" />
           </div>
           <div class="field">
-            <label>Отрасль</label>
-            <input v-model="form.industry" maxlength="200" placeholder="ритейл" />
+            <label for="task-industry">Отрасль</label>
+            <input id="task-industry" v-model="form.industry" maxlength="200" placeholder="Ритейл" />
           </div>
         </div>
-        <div v-else class="ctor__answer">
+        <template v-else>
           <textarea
             v-model="fieldValue"
             maxlength="1000"
+            rows="6"
             :placeholder="current.placeholder"
           />
-          <div class="ctor__meta">
+          <div class="input-meta">
             <span>{{ charCount }} / 1000</span>
-            <span class="ctor__enough" :class="{ 'ctor__enough--on': enoughDetails }">
-              {{ enoughDetails ? 'Достаточно деталей' : 'Добавьте деталей' }}
+            <span class="status" :class="{ success: enoughDetails }">
+              {{ enoughDetails ? 'ДОСТАТОЧНО ДЕТАЛЕЙ' : 'ДОБАВЬТЕ ДЕТАЛЕЙ' }}
             </span>
           </div>
-        </div>
+        </template>
       </section>
 
-      <AiHintPanel
-        :title="current.aiTitle"
-        :body="current.aiBody"
-        :tags="current.tags"
-        :hints="stepIndex === roadmapSteps.length - 1 ? task.aiFlags : []"
-        :unrealistic="task.unrealistic && stepIndex === roadmapSteps.length - 1"
-      />
+      <aside class="ai-hint">
+        <UiPixelIcon name="spark" />
+        <span>AI / ПОДСКАЗКА</span>
+        <h3>{{ current.aiTitle }}</h3>
+        <span v-if="task.unrealistic && stepIndex === roadmapSteps.length - 1" class="status warn">
+          ВЕРДИКТ: НЕРЕАЛИСТИЧНО
+        </span>
+        <p>{{ current.aiBody }}</p>
+        <ul v-if="stepIndex === roadmapSteps.length - 1 && task.aiFlags.length" class="hint-list">
+          <li v-for="hint in task.aiFlags" :key="hint">{{ hint }}</li>
+        </ul>
+        <div class="hint-tags">
+          <i v-for="tag in current.tags" :key="tag">{{ tag }}</i>
+        </div>
+      </aside>
     </div>
 
-    <div class="ctor__actions">
-      <button class="ctor__back" type="button" @click="prev">← Назад</button>
-      <div class="row">
+    <div class="brief-actions">
+      <button type="button" @click="prev">← НАЗАД</button>
+      <div class="brief-actions__next">
         <button
           v-if="stepIndex === roadmapSteps.length - 1"
-          class="btn btn--ghost"
+          class="back-btn"
           type="button"
           @click="publish(true)"
         >
-          Опубликовать всё равно
+          ОПУБЛИКОВАТЬ ВСЁ РАВНО
         </button>
-        <button class="btn ctor__next" type="button" @click="next">
-          {{ stepIndex === roadmapSteps.length - 1 ? 'Опубликовать' : 'Следующий шаг' }}
-          <span aria-hidden="true">→</span>
+        <button class="primary-btn" type="button" @click="next">
+          {{ stepIndex === roadmapSteps.length - 1 ? 'ЗАПУСТИТЬ AI-АНАЛИЗ' : 'СЛЕДУЮЩИЙ ШАГ' }}
+          <UiPixelIcon name="arrow" :size="18" />
         </button>
       </div>
     </div>
-    <p v-if="publishError" class="badge badge--warn" style="margin-top: 16px">{{ publishError }}</p>
-  </div>
+    <p v-if="publishError" class="status warn publish-error">{{ publishError }}</p>
+  </section>
 </template>
 
 <style scoped>
-.ctor__grid {
+.brief-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 295px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(180px, .5fr);
   gap: 12px;
-  margin-top: 30px;
-  align-items: start;
+  margin-top: 24px;
 }
 
-.ctor__card {
-  background: #f5f5f2;
-  color: #111;
-  min-height: 430px;
-  padding: 32px 35px 28px;
-  border-radius: 0;
+.brief-fields input {
+  background: #eeeeeb;
 }
 
-.ctor__step {
-  margin: 0 0 28px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-.ctor__q {
-  margin: 0 0 10px;
-  font-size: clamp(1.5rem, 3vw, 2.25rem);
-  font-weight: 600;
-  letter-spacing: -0.04em;
-}
-
-.ctor__sub {
-  margin: 0 0 24px;
-  color: #666;
-  font-size: 12px;
-}
-
-.ctor__fields .field label {
-  color: #666;
-}
-
-.ctor__fields input {
-  background: #e8e8e4;
-  border-color: #ccc;
-  color: #111;
-}
-
-.ctor__answer textarea {
-  width: 100%;
-  min-height: 164px;
-  padding: 17px 19px;
-  border: 1px solid #ccc;
-  border-radius: 0;
-  background: #e8e8e4;
-  color: #111;
-  font-size: 16px;
-  line-height: 1.6;
+.question-panel textarea {
   resize: vertical;
 }
 
-.ctor__meta {
+.ai-hint .status {
+  margin-bottom: 18px;
+}
+
+.hint-list {
+  margin: 18px 0 0;
+  padding-left: 17px;
+  color: #999;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.brief-actions__next {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-top: 16px;
-  color: #666;
-  font-size: 9px;
-  font-weight: 700;
-}
-
-.ctor__enough {
-  padding: 6px 14px;
-  border: 1px solid #999;
-  border-radius: 99px;
-  color: #666;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.ctor__enough--on {
-  border-color: #91a969;
-  color: #476314;
-}
-
-.ctor__actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 28px;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.ctor__back {
-  border: 0;
-  background: transparent;
-  color: #f5f5f2;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.ctor__next {
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   gap: 10px;
 }
 
-@media (max-width: 960px) {
-  .ctor__grid {
+.publish-error {
+  margin-top: 18px;
+  white-space: normal;
+  line-height: 1.5;
+}
+
+@media (max-width: 700px) {
+  .brief-fields {
     grid-template-columns: 1fr;
+  }
+
+  .brief-actions,
+  .brief-actions__next {
+    align-items: stretch;
+    flex-direction: column;
   }
 }
 </style>

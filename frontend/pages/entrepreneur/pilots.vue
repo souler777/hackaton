@@ -1,52 +1,55 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'entrepreneur' })
-
 const keys = useKeysStore()
-const tasks = useTasksStore()
-const message = ref('')
+const progress = ref(68)
 
-const pilots = computed(() => keys.pilots)
+const pilots = computed(() => keys.pilots.filter((p) => p.status !== 'failed'))
 
-function taskTitle(taskId: string) {
-  return tasks.byId(taskId)?.title || taskId
-}
-
-function confirmPilot(pilotId: string) {
-  message.value = ''
-  const result = keys.grantFromPilot(pilotId)
-  if (!result) {
-    message.value = 'Не удалось подтвердить пилот'
-    return
-  }
-  message.value = `KPI подтверждён. Выдан ключ на боль «${result.key.painLabel}» · ${result.key.daysLeft} дн.`
+function confirm(id: string) {
+  keys.grantFromPilot(id)
+  progress.value = 100
 }
 </script>
 
 <template>
-  <div>
-    <p class="eyebrow">Пилоты</p>
-    <h1 class="display">Проверка решений</h1>
-    <p v-if="message" class="badge badge--ok" style="margin-bottom: 16px">{{ message }}</p>
+  <section class="pilot-page">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">ПИЛОТЫ</div>
+        <h1>Пилоты<br />в работе.</h1>
+      </div>
+      <span class="status">{{ pilots.length }} АКТИВНЫХ</span>
+    </div>
 
-    <div class="stack">
-      <article v-for="p in pilots" :key="p.id" class="panel">
-        <div class="row" style="justify-content: space-between; margin-bottom: 12px">
-          <strong>{{ taskTitle(p.taskId) }}</strong>
-          <span class="badge">{{ p.status }}</span>
+    <div v-for="p in pilots" :key="p.id" class="pilot-overview" style="margin-bottom: 16px">
+      <article class="pilot-main white-panel">
+        <div class="panel-head">
+          <span>{{ p.id.toUpperCase() }}</span>
+          <b>{{ progress }}%</b>
         </div>
-        <p class="muted">Исполнитель: {{ p.developerId }}</p>
-        <p style="margin: 12px 0"><strong>KPI:</strong> {{ p.kpi }}</p>
+        <h2>KPI: {{ p.kpi || '—' }}</h2>
+        <div class="giant-progress"><span :style="{ width: `${progress}%` }" /></div>
+        <div class="milestones">
+          <div v-for="(m, i) in ['ДАННЫЕ', 'МОДЕЛЬ', 'ПИЛОТ', 'РЕЗУЛЬТАТ']" :key="m" :class="{ done: i < progress / 25 }">
+            <i />
+            <span>0{{ i + 1 }}<br />{{ m }}</span>
+          </div>
+        </div>
+      </article>
+      <article class="kpi-panel dark-panel">
+        <span>СТАТУС</span>
+        <b>{{ p.status }}</b>
+        <p>task {{ p.taskId }}</p>
         <button
           v-if="p.status === 'awaiting_confirm' || p.status === 'active'"
-          class="btn"
+          class="primary-btn"
+          style="margin-top: 20px"
           type="button"
-          @click="confirmPilot(p.id)"
+          @click="confirm(p.id)"
         >
-          Подтвердить результат →
+          ПОДТВЕРДИТЬ KPI
         </button>
-        <p v-else-if="p.status === 'confirmed'" class="badge badge--ok">Результат подтверждён</p>
       </article>
-      <p v-if="!pilots.length" class="muted">Активных пилотов нет.</p>
     </div>
-  </div>
+  </section>
 </template>

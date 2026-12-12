@@ -1,40 +1,29 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'entrepreneur' })
-
 const auth = useAuthStore()
-const name = ref(auth.displayName)
-
-function save() {
-  auth.setDisplayName(name.value)
-}
 </script>
 
 <template>
-  <div>
-    <p class="eyebrow">Профиль</p>
-    <h1 class="display">Данные заказчика</h1>
-    <div class="panel" style="max-width: 520px">
-      <div class="field">
-        <label>Имя / компания</label>
-        <input v-model="name" type="text" @change="save" />
-      </div>
-      <div class="field">
-        <label>Email</label>
-        <input :value="auth.email" type="email" disabled />
-      </div>
-      <div class="row">
-        <span class="badge">роль: {{ auth.role || '—' }}</span>
-        <span class="badge">формат: {{ auth.workFormat || '—' }}</span>
-        <span class="badge" :class="auth.companyVerified ? 'badge--ok' : ''">
-          Госуслуги: {{ auth.companyVerified ? 'верифицировано' : 'нет' }}
-        </span>
-      </div>
-      <div class="row" style="margin-top: 24px">
-        <button class="btn" type="button" @click="save">Сохранить</button>
-        <button class="btn btn--ghost" type="button" @click="auth.logout(); navigateTo('/')">
-          Выйти
-        </button>
+  <section>
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">ПРОФИЛЬ</div>
+        <h1>{{ auth.displayName || 'Предприниматель' }}</h1>
       </div>
     </div>
-  </div>
+    <div class="white-panel" style="padding: 32px; max-width: 640px">
+      <p class="eyebrow">ДАННЫЕ</p>
+      <p><b>Email</b> · {{ auth.email || '—' }}</p>
+      <p><b>Роль</b> · {{ auth.role || '—' }}</p>
+      <p><b>Формат</b> · {{ auth.workFormat || '—' }}</p>
+      <p>
+        <b>Компания</b> ·
+        {{ auth.companyVerified ? 'верифицирована' : 'не требуется / не подтверждена' }}
+      </p>
+      <NuxtLink class="primary-btn" style="margin-top: 28px; display: inline-flex" to="/entrepreneur/tasks/new">
+        НОВАЯ ЗАДАЧА
+        <UiPixelIcon name="arrow" :size="18" />
+      </NuxtLink>
+    </div>
+  </section>
 </template>

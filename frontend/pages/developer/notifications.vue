@@ -1,20 +1,26 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'developer' })
-const store = useDeveloperStore()
+const items = [
+  { t: '24 МАЯ / 14:20', h: 'Заказчик подтвердил этап 02', p: 'Можно переходить к финальному KPI.' },
+  { t: '23 МАЯ / 09:10', h: 'Новое совпадение 94%', p: 'Проблема по предиктивной аналитике.' },
+  { t: '21 МАЯ / 18:40', h: 'Ключ обновлён', p: 'Осталось 14 дней эксклюзива.' },
+]
 </script>
 
 <template>
-  <div>
-    <div class="dev-row">
-      <h1 class="dev-h1">Уведомления</h1>
-      <button class="dev-btn" type="button" @click="store.markAllNotices()">Прочитать все</button>
+  <section>
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">УВЕДОМЛЕНИЯ</div>
+        <h1>Что горит<br />сегодня.</h1>
+      </div>
     </div>
-    <ul class="dev-list">
-      <li v-for="notice in store.notices" :key="notice.id" class="dev-card dev-row">
-        <span :class="{ 'dev-muted': notice.read }">{{ notice.text }}</span>
-        <button v-if="!notice.read" class="dev-btn" type="button" @click="store.markNotice(notice.id)">Ок</button>
-        <span v-else class="dev-pill">прочитано</span>
-      </li>
-    </ul>
-  </div>
+    <div class="pilot-log">
+      <div v-for="n in items" :key="n.h">
+        <span>{{ n.t }}</span>
+        <h3>{{ n.h }}</h3>
+        <p>{{ n.p }}</p>
+      </div>
+    </div>
+  </section>
 </template>

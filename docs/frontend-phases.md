@@ -1,90 +1,84 @@
 # Frontend: фазы и владение
 
-Ветка: `front`. Перед задачей: `git pull`. Каждая задача фазы 1 = отдельный commit.
+Ветка: `front`. Перед задачей: `git pull`.  
+
+**API по умолчанию:** `https://www.dartyr.fun/sintez/api/v1` (`NUXT_PUBLIC_API_BASE`).  
+Клиент: `composables/useApi.ts`. Контракт: [api.md](./api.md), [openapi.yaml](./openapi.yaml).
 
 **Роли:**
-- **Customer (напарник / elusive666999)** — вертикаль заказчика
-- **Dev (souler777)** — вертикаль разработчика
+- **Customer** — вертикаль заказчика
+- **Dev** — вертикаль разработчика
 
 Коммиты: `feat(customer):` / `feat(developer):` / `chore(frontend):` / `docs:`
 
-Критерий демо: заказчик создал боль → увидел разработчиков → подтвердил пилот → у Dev ключ на 30 дней → у другого разработчика заказы по этой боли `locked`.
+Критерий демо: заказчик создал боль → увидел разработчиков → рокировка → подтвердил пилот → у Dev ключ на **14** дней → у другого разработчика заказы по этой боли `locked`.
 
 ---
 
 ## Фаза 0 — Общий скелет (сделано)
 
-Цель: кликабельный каркас без бизнес-логики. Дизайн не трогаем.
-
-Скелет:
-- `frontend/` Nuxt app
-- layouts: `default`, `auth`, `entrepreneur`, `developer` (пункты шапок как в ТЗ)
-- все роуты — wireframe «заголовок + placeholder»
-- CSS variables-заглушки
-- `stores/auth.ts` минимум
-- пустые `mocks/` + типы
-- структура папок с владельцами (см. ниже)
+Nuxt app, layouts, роуты, CSS variables, `stores/auth`, пустые mocks/types, ownership папок.
 
 DoD: `npm run dev`, навигация обеих шапок живая.
-
-| Роут | Владелец после фазы 0 |
-|------|------------------------|
-| `/`, `/auth/*`, `/onboarding/*` | Customer |
-| `/entrepreneur/**` | Customer |
-| `/developer/**`, `/developers/[id]` | Dev |
 
 ---
 
 ## Фаза 1A — Customer: вертикаль Заказчик
 
-Только свои папки: `pages/auth`, `pages/onboarding`, `pages/entrepreneur`, `components/domain/task`, `components/domain/match`, моки `tasks` / match / ai.
+Папки: `pages/auth`, `pages/onboarding`, `pages/entrepreneur`, `components/domain/task|match`, mocks tasks/match/ai.
 
-Порядок (1 пункт = 1 commit):
+1. Auth + онбординг — **подключено к API**
+2. Путь ТЗ — файл vs конструктор
+3. Roadmap ТЗ + AI-панель — **ai-review/publish через API**
+4. Мои задачи — **list через API** (+ fallback mocks)
+5. Страница проблемы
+6. Разработчики (мок score; профиль рисует Dev)
+7. Пилоты заказчика → confirm → ключ (пока mock `grantFromPilot` → заменить ответом API)
+8. Профиль заказчика
 
-1. **Auth + онбординг** — login/register; роль; соло/компания; мок Госуслуг; auth store; редирект по роли.
-2. **Путь ТЗ** — «залить файл» vs «собрать на сайте».
-3. **Roadmap ТЗ** — проблема → боли → ограничения → результат → KPI; на шаге AI-панель (мок); вердикт «нереалистично» блокирует/варнит publish.
-4. **Мои задачи** — карточки: статус, pain, AI-флаги, статус подбора.
-5. **Страница проблемы** — полное ТЗ + AI-замечания + статус матчинга.
-6. **Разработчики** — список (мок score + категории); ссылка на `/developers/[id]` (страницу профиля рисует Dev).
-7. **Пилоты заказчика** — KPI, статусы, «Подтвердить результат» → `grantFromPilot` / mock key.
-8. **Профиль заказчика** — данные + флаг верификации компании.
-
-Не делает: Keys UI, категории экспертности, upload proofs разработчика, шапку developer.
+Не делает: Keys UI, категории, proofs, шапку developer.
 
 ---
 
-## Фаза 1B — Dev: вертикаль Разработчик
+## Фаза 1B — Dev: вертикаль Разработчик (UI сделан на mocks)
 
-Только: `pages/developer`, `pages/developers`, `components/domain/expertise|keys|proof`, моки expertise / keys / orders / proofs.
+Папки: `pages/developer`, `pages/developers`, `components/domain/expertise|keys|proof`, mocks expertise/keys/orders/proofs.
 
-Порядок (1 пункт = 1 commit):
+1. Профиль / доказательства  
+2. Категории экспертности  
+3. Заказы (`open` / `exclusive-you` / `locked-by-other`) — **следующий шаг: `GET /orders`**  
+4. Ключи — TTL 14 / AFK touch — **`GET /keys/me`, `POST .../touch`**  
+5. Пилоты разработчика  
+6. Публичная `/developers/[id]`  
+7. Уведомления  
 
-1. **Профиль / доказательства** — проекты, сертификаты, репозитории (upload/список) → mock store.
-2. **Мои категории** — score, AI-вердикт (`expert` / `partial` / `weak`), evidence; empty/filled.
-3. **Заказы** — лента под экспертность: бюджет, сроки, match %; `open` / `exclusive-you` / `locked-by-other`.
-4. **Ключи (киллер)** — активные ключи: боль, отрасль, дней, эффект; история revoke; empty: «ключей нет — закрой пилот».
-5. **Пилоты разработчика** — задачи, KPI, ожидание confirm заказчиком.
-6. **Публичная `/developers/[id]`** — категории, кейсы, ключи.
-7. **Уведомления** — бейдж в layout (мелкий commit + пинг Customer, если трогаете layout).
-
-Не делает: roadmap ТЗ, онбординг, «Мои задачи» заказчика, экран подбора со стороны предпринимателя.
-
-**Стык Pilot ↔ Key:** Customer жмёт «Подтвердить KPI» → `useKeysStore().grantFromPilot(pilotId)` → в keys появляется ключ → экраны Keys/Orders у Dev это видят без правок Vue Customer.
+**Стык Pilot ↔ Key:** Customer confirm → ответ API `{ pilot, key }` (на моке — `grantFromPilot`).
 
 ---
 
-## Фаза 2 — Дизайн на скелет
+## Фаза 2 — Дизайн / PWA
 
-Когда макет готов: один меняет токены + `components/ui/*` + spacing в layouts. Второй — дыры в сценарии и адаптив. Domain-страницы не переписывать ради «красоты».
+Токены, layouts, адаптив. PWA: `public/manifest.webmanifest`, `sw.js`, `plugins/pwa.client.ts`.
 
 ---
 
 ## Фаза 3 — Склейка демо
 
-1. Customer: регистрация → ТЗ → матч → пилот → confirm.
-2. Dev: тот же mock-state → ключ + locked заказы у «другого» разработчика.
-3. Docs + деплой публичной ссылки.
+1. Customer: регистрация (prod API) → ТЗ → матч → role-swap → пилот → confirm.
+2. Dev: ключ 14 дней + locked заказы у «другого».
+3. Доки актуальны; фронт на Vercel → prod API.
+
+---
+
+## Админка модерации (отдельный трек)
+
+`pages/admin/**` — роль `support` / `moderator`.
+
+1. Очередь демок (`pending_moderation`) — approve / reject / request_changes.  
+2. Очередь чатов при `riskFill ≥ 60` или critical.  
+3. Без поллинга AI с клиента: только список кейсов + detail (poll админки ок раз в N сек или WS).
+
+Контракт: [product.md](./product.md) § демки/чат, [api.md](./api.md) § Admin.
 
 ---
 
@@ -92,20 +86,16 @@ DoD: `npm run dev`, навигация обеих шапок живая.
 
 ```
 frontend/
-  layouts/                 # Shared, редко
-  components/ui/           # Shared, редко (Phase 2)
-  stores/auth.ts           # Customer пишет; Dev читает
-  stores/tasks.ts          # Customer
-  stores/developer.ts      # Dev
-  stores/keys.ts           # Dev (Customer → grantFromPilot)
-  mocks/tasks.ts           # Customer
-  mocks/developers.ts      # Dev
-  mocks/keys.ts            # Dev + событие от пилота
+  composables/useApi.ts      # shared client
+  layouts/                   # Shared
+  components/ui/             # Shared
+  stores/auth.ts             # Customer пишет; Dev читает
+  stores/tasks.ts            # Customer
+  stores/developer.ts        # Dev
+  stores/keys.ts             # Dev
+  mocks/*                    # fallback до полного API
   pages/auth|onboarding|entrepreneur/   # Customer
   pages/developer|developers/           # Dev
   components/domain/task|match/         # Customer
   components/domain/expertise|keys|proof/  # Dev
-  components/domain/pilot/PilotCard.vue # кто первый понадобится
 ```
-
-API-контракт для живого бэка: [api.md](./api.md), [openapi.yaml](./openapi.yaml). Пока — mocks с теми же shape, что в OpenAPI.

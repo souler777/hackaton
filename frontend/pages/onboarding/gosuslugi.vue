@@ -3,6 +3,8 @@ definePageMeta({ layout: 'auth' })
 
 const auth = useAuthStore()
 const ready = ref(auth.companyVerified)
+const pending = ref(false)
+const error = ref('')
 
 function mockConnect() {
   ready.value = true
@@ -10,34 +12,94 @@ function mockConnect() {
   auth.setDisplayName(auth.displayName || 'ООО «Северная линия»')
 }
 
-function continueNext() {
+async function continueNext() {
   if (!ready.value) mockConnect()
-  navigateTo('/onboarding/done')
+  pending.value = true
+  error.value = ''
+  try {
+    await auth.syncOnboarding()
+    await navigateTo('/onboarding/done')
+  } catch (e: unknown) {
+    error.value = e instanceof Error ? e.message : 'Не удалось сохранить профиль'
+  } finally {
+    pending.value = false
+  }
 }
 </script>
 
 <template>
-  <div>
-    <p class="eyebrow">Верификация компании</p>
-    <h1 class="display">Подтвердите бизнес</h1>
-    <p class="muted" style="max-width: 540px; line-height: 1.5">
-      Безопасно получим реквизиты компании через Госуслуги. Это займёт около двух минут.
-    </p>
+  <div class="reg-v2-verify-row">
+    <div>
+      <p class="reg-v2-kicker">ВЕРИФИКАЦИЯ КОМПАНИИ</p>
+      <h1 class="reg-v2-title">Подтвердите<br />бизнес</h1>
+      <p class="reg-v2-lead">Безопасно получим реквизиты через Госуслуги за пару минут.</p>
+    </div>
 
-    <div class="panel" style="max-width: 430px; margin-top: 40px">
-      <div class="badge">Безопасное соединение</div>
-      <h2 style="margin: 16px 0 8px; font-size: 2rem; letter-spacing: -0.04em">Госуслуги</h2>
-      <p class="muted">ООО «Северная линия» · ИНН ••••••••5291</p>
-      <hr style="border: 0; border-top: 1px solid var(--color-border); margin: 24px 0" />
-      <p v-if="ready" class="badge badge--ok">Данные готовы к подтверждению</p>
-      <button v-else class="btn" type="button" style="margin-top: 8px" @click="mockConnect">
-        Привязать Госуслуги (мок)
+    <div class="reg-v2-gos-card">
+      <p class="rf">РФ</p>
+      <img class="reg-v2-gos-lock" src="/figma-icons/lock-keyhole.svg" alt="" />
+      <div class="reg-v2-secure-pill">БЕЗОПАСНОЕ СОЕДИНЕНИЕ</div>
+      <h2>Госуслуги</h2>
+      <div>
+        <p style="margin: 0">ООО «Северная линия»</p>
+        <p style="margin: 4px 0 0">ИНН ••••••••5291</p>
+      </div>
+      <div class="reg-v2-check-line">
+        <img src="/figma-icons/circle-check.svg" alt="" />
+        <span>Данные готовы к проверке</span>
+      </div>
+      <p class="reg-v2-gos-note">верифицироваться после</p>
+      <button
+        v-if="!ready"
+        type="button"
+        class="reg-v2-btn reg-v2-btn--ink"
+        style="margin-top: auto"
+        @click="mockConnect"
+      >
+        ПРИВЯЗАТЬ ГОСУСЛУГИ
       </button>
     </div>
+  </div>
 
-    <div class="row row--end" style="margin-top: 40px">
-      <NuxtLink class="btn btn--ghost" to="/onboarding/format">← Назад</NuxtLink>
-      <button class="btn" type="button" @click="continueNext">Продолжить →</button>
+  <div class="reg-v2-widget-grid">
+    <div class="reg-v2-widget">
+      <div class="reg-v2-widget-head">
+        <span>01 / РЕКВИЗИТЫ</span>
+        <div class="reg-v2-widget-icon">
+          <img src="/figma-icons/stacked-documents.svg" alt="" />
+        </div>
+      </div>
+      <h3>Что получим</h3>
+      <div class="reg-v2-widget-item"><i>✓</i> ИНН и ОГРН</div>
+      <div class="reg-v2-widget-item"><i>✓</i> Юридический адрес</div>
+      <div class="reg-v2-widget-item"><i>✓</i> Статус в ЕГРЮЛ</div>
     </div>
+    <div class="reg-v2-widget">
+      <div class="reg-v2-widget-head">
+        <span>02 / SECURITY</span>
+        <div class="reg-v2-widget-icon">
+          <img src="/figma-icons/security-shield.svg" alt="" />
+        </div>
+      </div>
+      <h3>Защита данных</h3>
+      <p class="reg-v2-tls">TLS 1.3 · ГОСТ Р</p>
+      <p style="margin: 0; font-size: 12px; color: var(--muted)">
+        Канал Госуслуг. Реквизиты не уходят третьим лицам.
+      </p>
+      <div>
+        <p style="margin: 0 0 5px; font-size: 9px; font-weight: 500; color: var(--muted)">УРОВЕНЬ ЗАЩИТЫ</p>
+        <div class="reg-v2-meter"><span style="width: 75%" /></div>
+        <p style="margin: 6px 0 0; font-size: 11px">Высокий · банк. стандарт</p>
+      </div>
+    </div>
+  </div>
+
+  <p v-if="error" class="reg-v2-error">{{ error }}</p>
+
+  <div class="reg-v2-actions">
+    <NuxtLink class="reg-v2-btn reg-v2-btn--ghost" to="/onboarding/format">← НАЗАД</NuxtLink>
+    <button class="reg-v2-btn reg-v2-btn--primary" type="button" :disabled="pending" @click="continueNext">
+      {{ pending ? 'СОХРАНЯЕМ…' : 'ПРОДОЛЖИТЬ  →' }}
+    </button>
   </div>
 </template>

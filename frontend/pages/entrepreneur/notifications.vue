@@ -1,21 +1,26 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'entrepreneur' })
-
-const notes = [
-  { id: '1', text: 'Найдены 2 разработчика под задачу «Авторазбор претензий»', read: false },
-  { id: '2', text: 'Пилот по прогнозу остатков ожидает подтверждения KPI', read: false },
+const items = [
+  { t: '24 МАЯ / 14:20', h: 'Разработчик добавил отчёт по этапу 02', p: 'Пилот «Прогнозирование остатков».' },
+  { t: '23 МАЯ / 11:05', h: 'Найдено 6 разработчиков', p: 'Подборка обновлена после AI-анализа ТЗ.' },
+  { t: '22 МАЯ / 16:30', h: 'Демо на модерации', p: 'Поддержка проверяет материалы до показа вам.' },
 ]
 </script>
 
 <template>
-  <div>
-    <p class="eyebrow">Уведомления</p>
-    <h1 class="display">Входящие</h1>
-    <div class="stack">
-      <article v-for="n in notes" :key="n.id" class="panel">
-        <span class="badge" :class="n.read ? '' : 'badge--ok'">{{ n.read ? 'прочитано' : 'новое' }}</span>
-        <p style="margin: 12px 0 0">{{ n.text }}</p>
-      </article>
+  <section>
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">УВЕДОМЛЕНИЯ</div>
+        <h1>События<br />по задачам.</h1>
+      </div>
     </div>
-  </div>
+    <div class="pilot-log">
+      <div v-for="n in items" :key="n.h">
+        <span>{{ n.t }}</span>
+        <h3>{{ n.h }}</h3>
+        <p>{{ n.p }}</p>
+      </div>
+    </div>
+  </section>
 </template>

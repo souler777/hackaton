@@ -3,7 +3,14 @@
 export type UserRole = 'entrepreneur' | 'developer'
 export type WorkFormat = 'solo' | 'company'
 
-export type TaskStatus = 'draft' | 'published' | 'matching' | 'in_pilot' | 'done'
+export type TaskStatus =
+  | 'draft'
+  | 'published'
+  | 'matching'
+  | 'in_pilot'
+  | 'done'
+  | 'frozen'
+  | 'expired'
 export type PilotStatus = 'active' | 'awaiting_confirm' | 'confirmed' | 'failed'
 export type OrderAccess = 'open' | 'exclusive-you' | 'locked-by-other'
 export type ExpertiseLevel = 'expert' | 'partial' | 'weak'

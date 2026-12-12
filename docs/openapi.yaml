@@ -1,171 +1,261 @@
 openapi: 3.0.3
 info:
-  title: Hackaton API
-  version: 0.1.0
-  description: Контракт фронт ↔ бэк. Базовый путь /api/v1.
+  title: Синтез API
+  version: 1.0.0
+  description: 'Контракт Синтез. Ключ TTL 14 / AFK 5. AI только через backend. Демо: AI + модерация support
+    до показа предпринимателю. Чат: event-driven risk (словарь), эскалация при riskFill≥60%, без клиентского
+    поллинга. Живой хост: https://www.dartyr.fun/sintez'
 servers:
-  - url: http://localhost:8000/api/v1
+- url: https://www.dartyr.fun/sintez/api/v1
+  description: Production
+- url: http://localhost:8000/api/v1
+  description: Local stubs
 security:
-  - bearerAuth: []
+- bearerAuth: []
 tags:
-  - name: auth
-  - name: tasks
-  - name: developers
-  - name: matching
-  - name: pilots
-  - name: keys
-  - name: notifications
+- name: auth
+- name: tasks
+- name: developers
+- name: matching
+- name: pilots
+- name: keys
+- name: notifications
+- name: role-swaps
+- name: ai
+- name: demos
+- name: chat
+- name: admin
 paths:
   /auth/register:
     post:
-      tags: [auth]
-      security: []
+      tags:
+      - auth
       summary: Register
+      operationId: register_api_v1_auth_register_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/RegisterRequest'
+        required: true
       responses:
         '201':
-          description: Created
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /auth/login:
     post:
-      tags: [auth]
-      security: []
+      tags:
+      - auth
       summary: Login
+      operationId: login_api_v1_auth_login_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/LoginRequest'
+        required: true
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /auth/refresh:
     post:
-      tags: [auth]
-      security: []
+      tags:
+      - auth
+      summary: Refresh
+      operationId: refresh_api_v1_auth_refresh_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [refreshToken]
-              properties:
-                refreshToken: { type: string }
+              $ref: '#/components/schemas/RefreshRequest'
+        required: true
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TokenPair'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /auth/me:
     get:
-      tags: [auth]
-      summary: Current user
+      tags:
+      - auth
+      summary: Me
+      operationId: me_api_v1_auth_me_get
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
+      security:
+      - bearerAuth: []
   /auth/me/onboarding:
     patch:
-      tags: [auth]
-      summary: Set role and work format
+      tags:
+      - auth
+      summary: Onboarding
+      operationId: onboarding_api_v1_auth_me_onboarding_patch
       requestBody:
-        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/OnboardingPatch'
+        required: true
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
-  /tasks:
-    get:
-      tags: [tasks]
-      summary: List my tasks
-      responses:
-        '200':
-          description: OK
+        '422':
+          description: Validation Error
           content:
             application/json:
               schema:
-                type: array
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
+  /tasks:
+    get:
+      tags:
+      - tasks
+      summary: List Tasks
+      operationId: list_tasks_api_v1_tasks_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
                 items:
                   $ref: '#/components/schemas/Task'
+                type: array
+                title: Response List Tasks Api V1 Tasks Get
+      security:
+      - bearerAuth: []
     post:
-      tags: [tasks]
-      summary: Create task draft
+      tags:
+      - tasks
+      summary: Create Task
+      operationId: create_task_api_v1_tasks_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/TaskWrite'
+        required: true
       responses:
         '201':
-          description: Created
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Task'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
   /tasks/upload:
     post:
-      tags: [tasks]
-      summary: Upload TZ file → draft
+      tags:
+      - tasks
+      summary: Upload Task
+      operationId: upload_task_api_v1_tasks_upload_post
       requestBody:
-        required: true
         content:
           multipart/form-data:
             schema:
-              type: object
-              properties:
-                file:
-                  type: string
-                  format: binary
+              $ref: '#/components/schemas/Body_upload_task_api_v1_tasks_upload_post'
+        required: true
       responses:
         '201':
-          description: Created
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Task'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
   /tasks/{id}:
     get:
-      tags: [tasks]
+      tags:
+      - tasks
+      summary: Get Task
+      operationId: get_task_api_v1_tasks__id__get
+      security:
+      - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Id'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Task'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     patch:
-      tags: [tasks]
+      tags:
+      - tasks
+      summary: Patch Task
+      operationId: patch_task_api_v1_tasks__id__patch
+      security:
+      - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Id'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
       requestBody:
         required: true
         content:
@@ -174,182 +264,465 @@ paths:
               $ref: '#/components/schemas/TaskWrite'
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Task'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /tasks/{id}/ai-review:
     post:
-      tags: [tasks]
+      tags:
+      - tasks
+      summary: Ai Review
+      operationId: ai_review_api_v1_tasks__id__ai_review_post
+      security:
+      - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Id'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AiTaskReview'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /tasks/{id}/publish:
     post:
-      tags: [tasks]
+      tags:
+      - tasks
+      summary: Publish
+      operationId: publish_api_v1_tasks__id__publish_post
+      security:
+      - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Id'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      - name: force
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Force
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Task'
         '400':
-          description: Unrealistic TZ
-  /tasks/{id}/matches:
-    get:
-      tags: [matching]
+          description: task_unrealistic
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /tasks/{id}/freeze:
+    post:
+      tags:
+      - tasks
+      summary: Freeze
+      operationId: freeze_api_v1_tasks__id__freeze_post
+      security:
+      - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Id'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/FreezeRequest'
+              - type: 'null'
+              title: Body
       responses:
         '200':
-          description: OK
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /tasks/{id}/unfreeze:
+    post:
+      tags:
+      - tasks
+      summary: Unfreeze
+      operationId: unfreeze_api_v1_tasks__id__unfreeze_post
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /developers/me:
+    get:
+      tags:
+      - developers
+      summary: Get Me
+      operationId: get_me_api_v1_developers_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeveloperProfile'
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - developers
+      summary: Patch Me
+      operationId: patch_me_api_v1_developers_me_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeveloperPatch'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeveloperProfile'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
+  /developers/me/proofs:
+    get:
+      tags:
+      - developers
+      summary: List Proofs
+      operationId: list_proofs_api_v1_developers_me_proofs_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/Proof'
+                type: array
+                title: Response List Proofs Api V1 Developers Me Proofs Get
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - developers
+      summary: Add Proof
+      operationId: add_proof_api_v1_developers_me_proofs_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProofWrite'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proof'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
+  /developers/me/proofs/{id}:
+    delete:
+      tags:
+      - developers
+      summary: Delete Proof
+      operationId: delete_proof_api_v1_developers_me_proofs__id__delete
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /developers/me/categories:
+    get:
+      tags:
+      - developers
+      summary: List Categories
+      operationId: list_categories_api_v1_developers_me_categories_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ExpertiseCategory'
+                type: array
+                title: Response List Categories Api V1 Developers Me Categories Get
+      security:
+      - bearerAuth: []
+  /developers/me/expertise/recompute:
+    post:
+      tags:
+      - developers
+      summary: Recompute
+      operationId: recompute_api_v1_developers_me_expertise_recompute_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ExpertiseCategory'
+                type: array
+                title: Response Recompute Api V1 Developers Me Expertise Recompute Post
+      security:
+      - bearerAuth: []
+  /developers/{id}:
+    get:
+      tags:
+      - developers
+      summary: Get Public
+      operationId: get_public_api_v1_developers__id__get
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeveloperProfile'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /tasks/{id}/matches:
+    get:
+      tags:
+      - matching
+      summary: Task Matches
+      operationId: task_matches_api_v1_tasks__id__matches_get
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/MatchItem'
-  /developers/me:
-    get:
-      tags: [developers]
-      responses:
-        '200':
-          description: OK
+                title: Response Task Matches Api V1 Tasks  Id  Matches Get
+        '422':
+          description: Validation Error
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeveloperProfile'
-    patch:
-      tags: [developers]
+                $ref: '#/components/schemas/HTTPValidationError'
+  /orders:
+    get:
+      tags:
+      - matching
+      summary: Orders
+      operationId: orders_api_v1_orders_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/OrderCard'
+                type: array
+                title: Response Orders Api V1 Orders Get
+      security:
+      - bearerAuth: []
+  /role-swaps:
+    post:
+      tags:
+      - role-swaps
+      summary: Create Swap
+      operationId: create_swap_api_v1_role_swaps_post
       requestBody:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                name: { type: string }
-                company: { type: string }
+              $ref: '#/components/schemas/RoleSwapCreate'
+        required: true
       responses:
-        '200':
-          description: OK
+        '201':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeveloperProfile'
-  /developers/{id}:
+                $ref: '#/components/schemas/RoleSwap'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
+  /role-swaps/{id}:
     get:
-      tags: [developers]
+      tags:
+      - role-swaps
+      summary: Get Swap
+      operationId: get_swap_api_v1_role_swaps__id__get
+      security:
+      - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Id'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeveloperProfile'
-  /developers/me/proofs:
-    get:
-      tags: [developers]
-      responses:
-        '200':
-          description: OK
+                $ref: '#/components/schemas/RoleSwap'
+        '422':
+          description: Validation Error
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Proof'
+                $ref: '#/components/schemas/HTTPValidationError'
+  /role-swaps/{id}/submit:
     post:
-      tags: [developers]
+      tags:
+      - role-swaps
+      summary: Submit Swap
+      operationId: submit_swap_api_v1_role_swaps__id__submit_post
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ProofWrite'
-      responses:
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Proof'
-  /developers/me/proofs/{id}:
-    delete:
-      tags: [developers]
-      parameters:
-        - $ref: '#/components/parameters/Id'
-      responses:
-        '204':
-          description: Deleted
-  /developers/me/categories:
-    get:
-      tags: [developers]
+              $ref: '#/components/schemas/RoleSwapSubmit'
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ExpertiseCategory'
-  /developers/me/expertise/recompute:
-    post:
-      tags: [developers]
-      responses:
-        '200':
-          description: OK
+                $ref: '#/components/schemas/RoleSwap'
+        '422':
+          description: Validation Error
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ExpertiseCategory'
-  /orders:
-    get:
-      tags: [matching]
-      summary: Developer order feed
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/OrderCard'
+                $ref: '#/components/schemas/HTTPValidationError'
   /pilots:
-    get:
-      tags: [pilots]
-      parameters:
-        - name: role
-          in: query
-          schema:
-            type: string
-            enum: [entrepreneur, developer]
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Pilot'
     post:
-      tags: [pilots]
+      tags:
+      - pilots
+      summary: Create Pilot
+      operationId: create_pilot_api_v1_pilots_post
+      security:
+      - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -358,127 +731,569 @@ paths:
               $ref: '#/components/schemas/PilotCreate'
       responses:
         '201':
-          description: Created
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Pilot'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - pilots
+      summary: List Pilots
+      operationId: list_pilots_api_v1_pilots_get
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - entrepreneur
+            - developer
+            type: string
+          - type: 'null'
+          title: Role
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pilot'
+                title: Response List Pilots Api V1 Pilots Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /pilots/{id}:
     get:
-      tags: [pilots]
+      tags:
+      - pilots
+      summary: Get Pilot
+      operationId: get_pilot_api_v1_pilots__id__get
+      security:
+      - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Id'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Pilot'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /pilots/{id}/submit:
     post:
-      tags: [pilots]
+      tags:
+      - pilots
+      summary: Submit Pilot
+      operationId: submit_pilot_api_v1_pilots__id__submit_post
+      security:
+      - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Id'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Pilot'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /pilots/{id}/confirm:
     post:
-      tags: [pilots]
-      summary: Confirm KPI → grant Key
+      tags:
+      - pilots
+      summary: Confirm Pilot
+      operationId: confirm_pilot_api_v1_pilots__id__confirm_post
+      security:
+      - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Id'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConfirmPilotResponse'
         '409':
           description: pain_locked
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /pilots/{id}/fail:
     post:
-      tags: [pilots]
+      tags:
+      - pilots
+      summary: Fail Pilot
+      operationId: fail_pilot_api_v1_pilots__id__fail_post
+      security:
+      - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Id'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Pilot'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /keys:
     get:
-      tags: [keys]
+      tags:
+      - keys
+      summary: List Keys
+      description: mine=true → all my keys incl. history (revoked/expired); otherwise all active keys
+        (lock map).
+      operationId: list_keys_api_v1_keys_get
+      security:
+      - bearerAuth: []
       parameters:
-        - name: mine
-          in: query
-          schema:
-            type: boolean
+      - name: mine
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Mine
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/Key'
+                title: Response List Keys Api V1 Keys Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /keys/me:
     get:
-      tags: [keys]
+      tags:
+      - keys
+      summary: My Keys
+      operationId: my_keys_api_v1_keys_me_get
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
-                type: array
                 items:
                   $ref: '#/components/schemas/Key'
+                type: array
+                title: Response My Keys Api V1 Keys Me Get
+      security:
+      - bearerAuth: []
   /keys/by-pain:
     get:
-      tags: [keys]
+      tags:
+      - keys
+      summary: By Pain
+      operationId: by_pain_api_v1_keys_by_pain_get
+      security:
+      - bearerAuth: []
       parameters:
-        - name: painId
-          in: query
-          required: true
-          schema: { type: string }
-        - name: industry
-          in: query
-          required: true
-          schema: { type: string }
+      - name: painId
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Painid
+      - name: industry
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Industry
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
-                nullable: true
-                allOf:
-                  - $ref: '#/components/schemas/Key'
-  /keys/{id}/revoke:
+                anyOf:
+                - $ref: '#/components/schemas/Key'
+                - type: 'null'
+                title: Response By Pain Api V1 Keys By Pain Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /keys/{id}/touch:
     post:
-      tags: [keys]
+      tags:
+      - keys
+      summary: Touch
+      operationId: touch_api_v1_keys__id__touch_post
+      security:
+      - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Id'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
       responses:
         '200':
-          description: OK
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Key'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /keys/{id}/revoke:
+    post:
+      tags:
+      - keys
+      summary: Revoke
+      operationId: revoke_api_v1_keys__id__revoke_post
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Key'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /notifications:
     get:
-      tags: [notifications]
+      tags:
+      - notifications
+      summary: List Notifications
+      operationId: list_notifications_api_v1_notifications_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/Notification'
+                type: array
+                title: Response List Notifications Api V1 Notifications Get
+      security:
+      - bearerAuth: []
+  /notifications/{id}/read:
+    post:
+      tags:
+      - notifications
+      summary: Mark Read
+      operationId: mark_read_api_v1_notifications__id__read_post
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /ai/demos/review:
+    post:
+      tags:
+      - ai
+      summary: Demo Review
+      operationId: demo_review_api_v1_ai_demos_review_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemoReviewRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoReviewResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
+  /ai/task-rewrite:
+    post:
+      tags:
+      - ai
+      summary: Task Rewrite
+      operationId: task_rewrite_api_v1_ai_task_rewrite_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskIdRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskRewriteResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
+  /ai/pilot-weekly:
+    post:
+      tags:
+      - ai
+      summary: Pilot Weekly
+      operationId: pilot_weekly_api_v1_ai_pilot_weekly_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PilotIdRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotWeeklyResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
+  /ai/chat/clarifying-questions:
+    post:
+      tags:
+      - ai
+      summary: Clarifying Questions
+      operationId: clarifying_questions_api_v1_ai_chat_clarifying_questions_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskIdRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
+  /ai/demos/preflight:
+    post:
+      tags:
+      - ai
+      summary: Demo Preflight
+      operationId: demo_preflight_api_v1_ai_demos_preflight_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemoPreflightRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoReviewResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
+  /ai/translate:
+    post:
+      tags:
+      - ai
+      summary: Translate
+      operationId: translate_api_v1_ai_translate_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslateRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranslateResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
+  /ai/similar-pilots:
+    post:
+      tags:
+      - ai
+      summary: Similar Pilots
+      operationId: similar_pilots_api_v1_ai_similar_pilots_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskIdRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimilarPilotsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
+  /ai/digest:
+    post:
+      tags:
+      - ai
+      summary: Digest
+      operationId: digest_api_v1_ai_digest_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DigestResponse'
+      security:
+      - bearerAuth: []
+  /pilots/{id}/demos:
+    get:
+      tags:
+      - demos
+      summary: List demos for pilot
+      operationId: list_pilot_demos
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
       responses:
         '200':
           description: OK
@@ -487,260 +1302,1471 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Notification'
-  /notifications/{id}/read:
+                  $ref: '#/components/schemas/DemoSubmission'
     post:
-      tags: [notifications]
+      tags:
+      - demos
+      summary: Submit demo (AI then moderation queue)
+      operationId: create_pilot_demo
       parameters:
-        - $ref: '#/components/parameters/Id'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemoSubmitRequest'
       responses:
-        '204':
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoSubmission'
+  /demos/{id}:
+    get:
+      tags:
+      - demos
+      summary: Get demo
+      operationId: get_demo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoSubmission'
+  /pilots/{id}/chat:
+    get:
+      tags:
+      - chat
+      summary: Get chat thread
+      operationId: get_pilot_chat
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatThread'
+  /pilots/{id}/chat/messages:
+    post:
+      tags:
+      - chat
+      summary: Post message; server updates riskFill / may escalate
+      operationId: post_pilot_chat_message
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - text
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 8000
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessagePostResponse'
+  /admin/moderation/cases:
+    get:
+      tags:
+      - admin
+      summary: Moderation queue
+      operationId: list_moderation_cases
+      parameters:
+      - name: type
+        in: query
+        schema:
+          type: string
+          enum:
+          - demo
+          - chat
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - queued
+          - in_progress
+          - resolved
+          - dismissed
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ModerationCase'
+  /admin/moderation/cases/{id}:
+    get:
+      tags:
+      - admin
+      summary: Moderation case detail
+      operationId: get_moderation_case
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationCaseDetail'
+  /admin/moderation/cases/{id}/claim:
+    post:
+      tags:
+      - admin
+      summary: Claim case
+      operationId: claim_moderation_case
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationCase'
+  /admin/moderation/cases/{id}/decide:
+    post:
+      tags:
+      - admin
+      summary: Decide case
+      operationId: decide_moderation_case
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModerationDecideRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationCase'
 components:
+  schemas:
+    AiTaskReview:
+      properties:
+        aiFlags:
+          items:
+            type: string
+          type: array
+          title: Aiflags
+        unrealistic:
+          type: boolean
+          title: Unrealistic
+        hints:
+          items:
+            type: string
+          type: array
+          title: Hints
+        qualityScore:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Qualityscore
+      type: object
+      required:
+      - aiFlags
+      - unrealistic
+      - hints
+      title: AiTaskReview
+    AuthResponse:
+      properties:
+        accessToken:
+          type: string
+          title: Accesstoken
+        refreshToken:
+          type: string
+          title: Refreshtoken
+        user:
+          $ref: '#/components/schemas/User'
+      type: object
+      required:
+      - accessToken
+      - refreshToken
+      - user
+      title: AuthResponse
+    Body_upload_task_api_v1_tasks_upload_post:
+      properties:
+        file:
+          type: string
+          format: binary
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - file
+      title: Body_upload_task_api_v1_tasks_upload_post
+    ConfirmPilotResponse:
+      properties:
+        pilot:
+          $ref: '#/components/schemas/Pilot'
+        key:
+          anyOf:
+          - $ref: '#/components/schemas/Key'
+          - type: 'null'
+      type: object
+      required:
+      - pilot
+      title: ConfirmPilotResponse
+    DemoPreflightRequest:
+      properties:
+        taskId:
+          type: string
+          title: Taskid
+        demoText:
+          type: string
+          maxLength: 20000
+          minLength: 1
+          title: Demotext
+      type: object
+      required:
+      - taskId
+      - demoText
+      title: DemoPreflightRequest
+    DemoReviewRequest:
+      properties:
+        pilotId:
+          type: string
+          title: Pilotid
+        demoText:
+          anyOf:
+          - type: string
+            maxLength: 20000
+          - type: 'null'
+          title: Demotext
+        demoUrl:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Demourl
+      type: object
+      required:
+      - pilotId
+      title: DemoReviewRequest
+    DemoReviewResponse:
+      properties:
+        coveragePercent:
+          type: number
+          title: Coveragepercent
+        strengths:
+          items:
+            type: string
+          type: array
+          title: Strengths
+        gaps:
+          items:
+            type: string
+          type: array
+          title: Gaps
+        summary:
+          type: string
+          title: Summary
+      type: object
+      required:
+      - coveragePercent
+      - strengths
+      - gaps
+      - summary
+      title: DemoReviewResponse
+    DeveloperPatch:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Name
+        company:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Company
+      type: object
+      title: DeveloperPatch
+    DeveloperProfile:
+      properties:
+        id:
+          type: string
+          title: Id
+        userId:
+          type: string
+          title: Userid
+        name:
+          type: string
+          title: Name
+        company:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Company
+        categories:
+          items:
+            $ref: '#/components/schemas/ExpertiseCategory'
+          type: array
+          title: Categories
+        proofIds:
+          items:
+            type: string
+          type: array
+          title: Proofids
+        activeKeyIds:
+          items:
+            type: string
+          type: array
+          title: Activekeyids
+      type: object
+      required:
+      - id
+      - userId
+      - name
+      - categories
+      - proofIds
+      - activeKeyIds
+      title: DeveloperProfile
+    DigestItem:
+      properties:
+        type:
+          type: string
+          title: Type
+        text:
+          type: string
+          title: Text
+        refId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Refid
+      type: object
+      required:
+      - type
+      - text
+      title: DigestItem
+    DigestResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/DigestItem'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: DigestResponse
+    ExpertiseCategory:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        score:
+          type: number
+          maximum: 100.0
+          minimum: 0.0
+          title: Score
+        verdict:
+          type: string
+          enum:
+          - expert
+          - partial
+          - weak
+          title: Verdict
+        evidenceIds:
+          items:
+            type: string
+          type: array
+          title: Evidenceids
+        aiRationale:
+          type: string
+          title: Airationale
+      type: object
+      required:
+      - id
+      - name
+      - score
+      - verdict
+      - evidenceIds
+      - aiRationale
+      title: ExpertiseCategory
+    FreezeRequest:
+      properties:
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Reason
+      type: object
+      title: FreezeRequest
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    Key:
+      properties:
+        id:
+          type: string
+          title: Id
+        painId:
+          type: string
+          title: Painid
+        painLabel:
+          type: string
+          title: Painlabel
+        industry:
+          type: string
+          title: Industry
+        holderDeveloperId:
+          type: string
+          title: Holderdeveloperid
+        grantedAt:
+          type: string
+          format: date-time
+          title: Grantedat
+        expiresAt:
+          type: string
+          format: date-time
+          title: Expiresat
+        daysLeft:
+          type: integer
+          title: Daysleft
+        confirmedEffect:
+          type: string
+          title: Confirmedeffect
+        revoked:
+          type: boolean
+          title: Revoked
+          default: false
+        lastOrderTouchAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Lastordertouchat
+      type: object
+      required:
+      - id
+      - painId
+      - painLabel
+      - industry
+      - holderDeveloperId
+      - grantedAt
+      - expiresAt
+      - daysLeft
+      - confirmedEffect
+      title: Key
+    LoginRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+      type: object
+      required:
+      - email
+      - password
+      title: LoginRequest
+    MatchItem:
+      properties:
+        developerId:
+          type: string
+          title: Developerid
+        matchPercent:
+          type: number
+          title: Matchpercent
+        rationale:
+          type: string
+          title: Rationale
+        categories:
+          items:
+            type: string
+          type: array
+          title: Categories
+      type: object
+      required:
+      - developerId
+      - matchPercent
+      - rationale
+      title: MatchItem
+    Notification:
+      properties:
+        id:
+          type: string
+          title: Id
+        type:
+          type: string
+          title: Type
+        text:
+          type: string
+          title: Text
+        read:
+          type: boolean
+          title: Read
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+      type: object
+      required:
+      - id
+      - type
+      - text
+      - read
+      - createdAt
+      title: Notification
+    OnboardingPatch:
+      properties:
+        role:
+          type: string
+          enum:
+          - entrepreneur
+          - developer
+          title: Role
+        workFormat:
+          type: string
+          enum:
+          - solo
+          - company
+          title: Workformat
+        companyVerified:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Companyverified
+      type: object
+      required:
+      - role
+      - workFormat
+      title: OnboardingPatch
+    OrderCard:
+      properties:
+        id:
+          type: string
+          title: Id
+        taskId:
+          type: string
+          title: Taskid
+        title:
+          type: string
+          title: Title
+        pain:
+          type: string
+          title: Pain
+        industry:
+          type: string
+          title: Industry
+        budget:
+          type: string
+          title: Budget
+        deadline:
+          type: string
+          title: Deadline
+        matchPercent:
+          type: number
+          title: Matchpercent
+        access:
+          type: string
+          enum:
+          - open
+          - exclusive-you
+          - locked-by-other
+          title: Access
+        keyHolderId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Keyholderid
+      type: object
+      required:
+      - id
+      - taskId
+      - title
+      - pain
+      - industry
+      - budget
+      - deadline
+      - matchPercent
+      - access
+      title: OrderCard
+    Pilot:
+      properties:
+        id:
+          type: string
+          title: Id
+        taskId:
+          type: string
+          title: Taskid
+        developerId:
+          type: string
+          title: Developerid
+        kpi:
+          type: string
+          title: Kpi
+        status:
+          type: string
+          enum:
+          - active
+          - awaiting_confirm
+          - confirmed
+          - failed
+          title: Status
+        mentorId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Mentorid
+      type: object
+      required:
+      - id
+      - taskId
+      - developerId
+      - kpi
+      - status
+      title: Pilot
+    PilotCreate:
+      properties:
+        taskId:
+          type: string
+          title: Taskid
+        developerId:
+          type: string
+          title: Developerid
+        kpi:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Kpi
+        mentorId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Mentorid
+        roleSwapId:
+          type: string
+          title: Roleswapid
+      type: object
+      required:
+      - taskId
+      - developerId
+      - roleSwapId
+      title: PilotCreate
+    PilotIdRequest:
+      properties:
+        pilotId:
+          type: string
+          title: Pilotid
+      type: object
+      required:
+      - pilotId
+      title: PilotIdRequest
+    PilotWeeklyResponse:
+      properties:
+        summary:
+          type: string
+          title: Summary
+        askNext:
+          items:
+            type: string
+          type: array
+          title: Asknext
+      type: object
+      required:
+      - summary
+      - askNext
+      title: PilotWeeklyResponse
+    Proof:
+      properties:
+        id:
+          type: string
+          title: Id
+        developerId:
+          type: string
+          title: Developerid
+        kind:
+          type: string
+          enum:
+          - project
+          - certificate
+          - repo
+          title: Kind
+        title:
+          type: string
+          title: Title
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - id
+      - developerId
+      - kind
+      - title
+      title: Proof
+    ProofWrite:
+      properties:
+        kind:
+          type: string
+          enum:
+          - project
+          - certificate
+          - repo
+          title: Kind
+        title:
+          type: string
+          maxLength: 300
+          minLength: 1
+          title: Title
+        url:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Url
+        note:
+          anyOf:
+          - type: string
+            maxLength: 5000
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - kind
+      - title
+      title: ProofWrite
+    QuestionsResponse:
+      properties:
+        questions:
+          items:
+            type: string
+          type: array
+          title: Questions
+      type: object
+      required:
+      - questions
+      title: QuestionsResponse
+    RefreshRequest:
+      properties:
+        refreshToken:
+          type: string
+          title: Refreshtoken
+      type: object
+      required:
+      - refreshToken
+      title: RefreshRequest
+    RegisterRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 6
+          title: Password
+        displayName:
+          type: string
+          maxLength: 200
+          title: Displayname
+          default: ''
+      type: object
+      required:
+      - email
+      - password
+      title: RegisterRequest
+    RoleSwap:
+      properties:
+        id:
+          type: string
+          title: Id
+        taskId:
+          type: string
+          title: Taskid
+        developerId:
+          type: string
+          title: Developerid
+        entrepreneurId:
+          type: string
+          title: Entrepreneurid
+        status:
+          type: string
+          enum:
+          - pending
+          - passed
+          - failed
+          title: Status
+        entrepreneurAnswers:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Entrepreneuranswers
+        developerAnswers:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Developeranswers
+      type: object
+      required:
+      - id
+      - taskId
+      - developerId
+      - entrepreneurId
+      - status
+      title: RoleSwap
+    RoleSwapCreate:
+      properties:
+        taskId:
+          type: string
+          title: Taskid
+        developerId:
+          type: string
+          title: Developerid
+      type: object
+      required:
+      - taskId
+      - developerId
+      title: RoleSwapCreate
+    RoleSwapSubmit:
+      properties:
+        asRole:
+          type: string
+          enum:
+          - entrepreneur_as_developer
+          - developer_as_entrepreneur
+          title: Asrole
+        answers:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          minItems: 1
+          title: Answers
+      type: object
+      required:
+      - asRole
+      - answers
+      title: RoleSwapSubmit
+    SimilarPilot:
+      properties:
+        pilotId:
+          type: string
+          title: Pilotid
+        taskTitle:
+          type: string
+          title: Tasktitle
+        industry:
+          type: string
+          title: Industry
+        kpi:
+          type: string
+          title: Kpi
+        similarity:
+          type: number
+          title: Similarity
+      type: object
+      required:
+      - pilotId
+      - taskTitle
+      - industry
+      - kpi
+      - similarity
+      title: SimilarPilot
+    SimilarPilotsResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SimilarPilot'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: SimilarPilotsResponse
+    Task:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        industry:
+          type: string
+          title: Industry
+        pain:
+          type: string
+          title: Pain
+        constraints:
+          type: string
+          title: Constraints
+        expectedResult:
+          type: string
+          title: Expectedresult
+        kpi:
+          type: string
+          title: Kpi
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - matching
+          - in_pilot
+          - done
+          - frozen
+          - expired
+          title: Status
+        aiFlags:
+          items:
+            type: string
+          type: array
+          title: Aiflags
+        unrealistic:
+          type: boolean
+          title: Unrealistic
+          default: false
+        entrepreneurId:
+          type: string
+          title: Entrepreneurid
+        painId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Painid
+        publishedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Publishedat
+        expiresAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expiresat
+        editCount:
+          type: integer
+          title: Editcount
+          default: 0
+        frozen:
+          type: boolean
+          title: Frozen
+          default: false
+        frozenReason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Frozenreason
+        lastQuestionAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Lastquestionat
+        lastAnswerAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Lastanswerat
+      type: object
+      required:
+      - id
+      - title
+      - industry
+      - pain
+      - constraints
+      - expectedResult
+      - kpi
+      - status
+      - aiFlags
+      - entrepreneurId
+      title: Task
+    TaskIdRequest:
+      properties:
+        taskId:
+          type: string
+          title: Taskid
+      type: object
+      required:
+      - taskId
+      title: TaskIdRequest
+    TaskRewriteResponse:
+      properties:
+        suggestions:
+          items:
+            $ref: '#/components/schemas/TaskRewriteSuggestion'
+          type: array
+          title: Suggestions
+      type: object
+      required:
+      - suggestions
+      title: TaskRewriteResponse
+    TaskRewriteSuggestion:
+      properties:
+        field:
+          type: string
+          title: Field
+        suggestion:
+          type: string
+          title: Suggestion
+        reason:
+          type: string
+          title: Reason
+      type: object
+      required:
+      - field
+      - suggestion
+      - reason
+      title: TaskRewriteSuggestion
+    TaskWrite:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Title
+        industry:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Industry
+        pain:
+          anyOf:
+          - type: string
+            maxLength: 5000
+          - type: 'null'
+          title: Pain
+        constraints:
+          anyOf:
+          - type: string
+            maxLength: 5000
+          - type: 'null'
+          title: Constraints
+        expectedResult:
+          anyOf:
+          - type: string
+            maxLength: 5000
+          - type: 'null'
+          title: Expectedresult
+        kpi:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Kpi
+      type: object
+      title: TaskWrite
+    TokenPair:
+      properties:
+        accessToken:
+          type: string
+          title: Accesstoken
+        refreshToken:
+          type: string
+          title: Refreshtoken
+      type: object
+      required:
+      - accessToken
+      - refreshToken
+      title: TokenPair
+    TranslateRequest:
+      properties:
+        text:
+          type: string
+          maxLength: 10000
+          minLength: 1
+          title: Text
+        direction:
+          type: string
+          enum:
+          - tech_to_business
+          - business_to_tech
+          title: Direction
+      type: object
+      required:
+      - text
+      - direction
+      title: TranslateRequest
+    TranslateResponse:
+      properties:
+        text:
+          type: string
+          title: Text
+      type: object
+      required:
+      - text
+      title: TranslateResponse
+    User:
+      properties:
+        id:
+          type: string
+          title: Id
+        email:
+          type: string
+          format: email
+          title: Email
+        role:
+          anyOf:
+          - type: string
+            enum:
+            - entrepreneur
+            - developer
+          - type: 'null'
+          title: Role
+        workFormat:
+          anyOf:
+          - type: string
+            enum:
+            - solo
+            - company
+          - type: 'null'
+          title: Workformat
+        companyVerified:
+          type: boolean
+          title: Companyverified
+        displayName:
+          type: string
+          title: Displayname
+      type: object
+      required:
+      - id
+      - email
+      - role
+      - workFormat
+      - companyVerified
+      - displayName
+      title: User
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    DemoSubmitRequest:
+      type: object
+      properties:
+        demoText:
+          type: string
+          nullable: true
+        demoUrl:
+          type: string
+          nullable: true
+      title: DemoSubmitRequest
+    DemoSubmission:
+      type: object
+      required:
+      - id
+      - pilotId
+      - authorDeveloperId
+      - status
+      - createdAt
+      properties:
+        id:
+          type: string
+        pilotId:
+          type: string
+        authorDeveloperId:
+          type: string
+        demoText:
+          type: string
+          nullable: true
+        demoUrl:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+          - draft
+          - pending_ai
+          - pending_moderation
+          - approved
+          - rejected
+          - changes_requested
+        aiVerdict:
+          type: object
+          nullable: true
+          additionalProperties: true
+        moderatorId:
+          type: string
+          nullable: true
+        moderatorNote:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+      title: DemoSubmission
+    ChatThread:
+      type: object
+      required:
+      - id
+      - pilotId
+      - riskFill
+      - moderationStatus
+      - messages
+      properties:
+        id:
+          type: string
+        pilotId:
+          type: string
+        riskFill:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: 0-100; escalate at >= CHAT_RISK_ESCALATE_PCT (default 60)
+        moderationStatus:
+          type: string
+          enum:
+          - clear
+          - watching
+          - queued
+          - under_review
+          - resolved
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+      title: ChatThread
+    ChatMessage:
+      type: object
+      required:
+      - id
+      - threadId
+      - authorId
+      - text
+      - createdAt
+      properties:
+        id:
+          type: string
+        threadId:
+          type: string
+        authorId:
+          type: string
+        text:
+          type: string
+        riskHits:
+          type: array
+          items:
+            type: string
+          default: []
+        createdAt:
+          type: string
+          format: date-time
+      title: ChatMessage
+    ChatMessagePostResponse:
+      type: object
+      required:
+      - message
+      - riskFill
+      - escalated
+      properties:
+        message:
+          $ref: '#/components/schemas/ChatMessage'
+        riskFill:
+          type: integer
+          minimum: 0
+          maximum: 100
+        escalated:
+          type: boolean
+          description: true if case queued/updated for moderation
+        moderationCaseId:
+          type: string
+          nullable: true
+      title: ChatMessagePostResponse
+    ModerationCase:
+      type: object
+      required:
+      - id
+      - type
+      - refId
+      - pilotId
+      - status
+      - priority
+      - createdAt
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+          - demo
+          - chat
+        refId:
+          type: string
+        pilotId:
+          type: string
+        status:
+          type: string
+          enum:
+          - queued
+          - in_progress
+          - resolved
+          - dismissed
+        riskFill:
+          type: integer
+          nullable: true
+        aiSummary:
+          type: string
+          nullable: true
+        priority:
+          type: string
+          enum:
+          - low
+          - normal
+          - high
+          - critical
+        assigneeId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+      title: ModerationCase
+    ModerationCaseDetail:
+      allOf:
+      - $ref: '#/components/schemas/ModerationCase'
+      - type: object
+        properties:
+          demo:
+            $ref: '#/components/schemas/DemoSubmission'
+          chat:
+            $ref: '#/components/schemas/ChatThread'
+          history:
+            type: array
+            items:
+              type: object
+              additionalProperties: true
+      title: ModerationCaseDetail
+    ModerationDecideRequest:
+      type: object
+      required:
+      - action
+      properties:
+        action:
+          type: string
+          enum:
+          - approve
+          - reject
+          - request_changes
+          - dismiss
+          - warn
+          - restrict
+          - resolve
+        note:
+          type: string
+          nullable: true
+      title: ModerationDecideRequest
   securitySchemes:
     bearerAuth:
       type: http
+      description: JWT access token from /auth/login
       scheme: bearer
-      bearerFormat: JWT
-  parameters:
-    Id:
-      name: id
-      in: path
-      required: true
-      schema:
-        type: string
-  schemas:
-    UserRole:
-      type: string
-      enum: [entrepreneur, developer]
-    WorkFormat:
-      type: string
-      enum: [solo, company]
-    TaskStatus:
-      type: string
-      enum: [draft, published, matching, in_pilot, done]
-    PilotStatus:
-      type: string
-      enum: [active, awaiting_confirm, confirmed, failed]
-    OrderAccess:
-      type: string
-      enum: [open, exclusive-you, locked-by-other]
-    ExpertiseLevel:
-      type: string
-      enum: [expert, partial, weak]
-    User:
-      type: object
-      required: [id, email, role, workFormat, companyVerified, displayName]
-      properties:
-        id: { type: string }
-        email: { type: string, format: email }
-        role:
-          nullable: true
-          allOf: [{ $ref: '#/components/schemas/UserRole' }]
-        workFormat:
-          nullable: true
-          allOf: [{ $ref: '#/components/schemas/WorkFormat' }]
-        companyVerified: { type: boolean }
-        displayName: { type: string }
-    RegisterRequest:
-      type: object
-      required: [email, password, displayName]
-      properties:
-        email: { type: string }
-        password: { type: string }
-        displayName: { type: string }
-    LoginRequest:
-      type: object
-      required: [email, password]
-      properties:
-        email: { type: string }
-        password: { type: string }
-    TokenPair:
-      type: object
-      required: [accessToken, refreshToken]
-      properties:
-        accessToken: { type: string }
-        refreshToken: { type: string }
-    AuthResponse:
-      allOf:
-        - $ref: '#/components/schemas/TokenPair'
-        - type: object
-          required: [user]
-          properties:
-            user:
-              $ref: '#/components/schemas/User'
-    OnboardingPatch:
-      type: object
-      required: [role, workFormat]
-      properties:
-        role: { $ref: '#/components/schemas/UserRole' }
-        workFormat: { $ref: '#/components/schemas/WorkFormat' }
-        companyVerified: { type: boolean }
-    Task:
-      type: object
-      required: [id, title, industry, pain, constraints, expectedResult, kpi, status, aiFlags, entrepreneurId]
-      properties:
-        id: { type: string }
-        title: { type: string }
-        industry: { type: string }
-        pain: { type: string }
-        constraints: { type: string }
-        expectedResult: { type: string }
-        kpi: { type: string }
-        status: { $ref: '#/components/schemas/TaskStatus' }
-        aiFlags:
-          type: array
-          items: { type: string }
-        unrealistic: { type: boolean }
-        entrepreneurId: { type: string }
-        painId:
-          type: string
-          description: Стабильный id боли для ключей (нормализованный)
-    TaskWrite:
-      type: object
-      properties:
-        title: { type: string }
-        industry: { type: string }
-        pain: { type: string }
-        constraints: { type: string }
-        expectedResult: { type: string }
-        kpi: { type: string }
-    AiTaskReview:
-      type: object
-      required: [aiFlags, unrealistic, hints]
-      properties:
-        aiFlags:
-          type: array
-          items: { type: string }
-        unrealistic: { type: boolean }
-        hints:
-          type: array
-          items: { type: string }
-    Proof:
-      type: object
-      required: [id, developerId, kind, title]
-      properties:
-        id: { type: string }
-        developerId: { type: string }
-        kind:
-          type: string
-          enum: [project, certificate, repo]
-        title: { type: string }
-        url: { type: string }
-        note: { type: string }
-    ProofWrite:
-      type: object
-      required: [kind, title]
-      properties:
-        kind:
-          type: string
-          enum: [project, certificate, repo]
-        title: { type: string }
-        url: { type: string }
-        note: { type: string }
-    ExpertiseCategory:
-      type: object
-      required: [id, name, score, verdict, evidenceIds, aiRationale]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        score: { type: number, minimum: 0, maximum: 100 }
-        verdict: { $ref: '#/components/schemas/ExpertiseLevel' }
-        evidenceIds:
-          type: array
-          items: { type: string }
-        aiRationale: { type: string }
-    DeveloperProfile:
-      type: object
-      required: [id, userId, name, categories, proofIds, activeKeyIds]
-      properties:
-        id: { type: string }
-        userId: { type: string }
-        name: { type: string }
-        company: { type: string }
-        categories:
-          type: array
-          items:
-            $ref: '#/components/schemas/ExpertiseCategory'
-        proofIds:
-          type: array
-          items: { type: string }
-        activeKeyIds:
-          type: array
-          items: { type: string }
-    MatchItem:
-      type: object
-      required: [developerId, matchPercent, rationale]
-      properties:
-        developerId: { type: string }
-        matchPercent: { type: number }
-        rationale: { type: string }
-        categories:
-          type: array
-          items: { type: string }
-    OrderCard:
-      type: object
-      required: [id, taskId, title, pain, industry, budget, deadline, matchPercent, access]
-      properties:
-        id: { type: string }
-        taskId: { type: string }
-        title: { type: string }
-        pain: { type: string }
-        industry: { type: string }
-        budget: { type: string }
-        deadline: { type: string }
-        matchPercent: { type: number }
-        access: { $ref: '#/components/schemas/OrderAccess' }
-        keyHolderId: { type: string }
-    Pilot:
-      type: object
-      required: [id, taskId, developerId, kpi, status]
-      properties:
-        id: { type: string }
-        taskId: { type: string }
-        developerId: { type: string }
-        kpi: { type: string }
-        status: { $ref: '#/components/schemas/PilotStatus' }
-        mentorId: { type: string }
-    PilotCreate:
-      type: object
-      required: [taskId, developerId]
-      properties:
-        taskId: { type: string }
-        developerId: { type: string }
-        kpi: { type: string }
-        mentorId: { type: string }
-    Key:
-      type: object
-      required: [id, painId, painLabel, industry, holderDeveloperId, grantedAt, expiresAt, daysLeft, confirmedEffect]
-      properties:
-        id: { type: string }
-        painId: { type: string }
-        painLabel: { type: string }
-        industry: { type: string }
-        holderDeveloperId: { type: string }
-        grantedAt: { type: string, format: date-time }
-        expiresAt: { type: string, format: date-time }
-        daysLeft: { type: integer }
-        confirmedEffect: { type: string }
-        revoked: { type: boolean }
-    ConfirmPilotResponse:
-      type: object
-      required: [pilot, key]
-      properties:
-        pilot: { $ref: '#/components/schemas/Pilot' }
-        key: { $ref: '#/components/schemas/Key' }
-    Notification:
-      type: object
-      required: [id, type, text, read, createdAt]
-      properties:
-        id: { type: string }
-        type: { type: string }
-        text: { type: string }
-        read: { type: boolean }
-        createdAt: { type: string, format: date-time }
-    Error:
-      type: object
-      properties:
-        detail: {}
-        code: { type: string }

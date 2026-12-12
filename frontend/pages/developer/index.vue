@@ -6,42 +6,97 @@ import { mockOrders } from '~/mocks/orders'
 const developer = useDeveloperStore()
 const keys = useKeysStore()
 
-const hero = computed(() => {
-  return [...mockOrders].sort((a, b) => b.matchPercent - a.matchPercent)[0]
+const hero = computed(() => [...mockOrders].sort((a, b) => b.matchPercent - a.matchPercent)[0])
+
+const accessLabel = computed(() => {
+  if (!hero.value) return 'КЛЮЧ СВОБОДЕН'
+  const a = keys.accessFor(hero.value.taskId, developer.meId)
+  if (a === 'exclusive-you') return 'ВАШ КЛЮЧ'
+  if (a === 'locked-by-other') return 'КЛЮЧ ЗАНЯТ'
+  return 'КЛЮЧ СВОБОДЕН'
 })
 
-const access = computed(() => hero.value ? keys.accessFor(hero.value.taskId, developer.meId) : 'open')
+const firstName = computed(() => (developer.me?.name || 'Максим').split(' ')[0])
+
+const dateLabel = computed(() =>
+  new Date()
+    .toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+    .toUpperCase(),
+)
+
+const activeKey = computed(() => keys.activeFor(developer.meId)[0] || keys.keys[0])
 </script>
 
 <template>
   <div>
-    <div class="dev-row">
-      <h1 class="dev-h1">{{ developer.me?.name.split(' ')[0] }}, есть совпадение.</h1>
-      <div class="dev-ring" :style="{ '--p': hero?.matchPercent ?? 0 }">{{ hero?.matchPercent }}</div>
-    </div>
-    <div v-if="hero" class="dev-grid">
-      <article class="dev-card dev-card--light">
-        <p class="dev-kicker">Рекомендовано</p>
-        <p class="dev-big">01—</p>
+    <section class="hero-row">
+      <div>
+        <div class="eyebrow">КАБИНЕТ РАЗРАБОТЧИКА · {{ dateLabel }}</div>
+        <h1>{{ firstName }},<br />есть совпадение.</h1>
+      </div>
+      <div class="match-score">
+        <span>AI / MATCH</span>
+        <b>{{ hero?.matchPercent ?? 94 }}</b>
+        <small>% СООТВЕТСТВИЯ</small>
+      </div>
+    </section>
+
+    <section class="developer-grid">
+      <article v-if="hero" class="recommended white-panel">
+        <div class="panel-head">
+          <span>РЕКОМЕНДОВАННАЯ ПРОБЛЕМА</span>
+          <span class="status success">НОВАЯ</span>
+        </div>
+        <div class="big-index">01—</div>
         <h2>{{ hero.title }}</h2>
-        <p class="dev-muted">{{ hero.pain }}</p>
-        <div class="dev-actions">
-          <NuxtLink class="dev-btn dev-btn--solid" to="/developer/orders">Смотреть заказы</NuxtLink>
+        <p>{{ hero.pain }}</p>
+        <div class="task-meta">
+          <span>{{ hero.budget }}</span>
+          <span>{{ hero.deadline }}</span>
+          <span>{{ accessLabel }}</span>
+        </div>
+        <NuxtLink class="black-btn" to="/developer/orders">
+          ИЗУЧИТЬ ПРОБЛЕМУ
+          <UiPixelIcon name="arrow" :size="18" />
+        </NuxtLink>
+      </article>
+
+      <article class="key-feature" @click="navigateTo('/developer/keys')">
+        <div class="key-top">
+          <span class="status">АКТИВНЫЙ КЛЮЧ</span>
+          <span>№ {{ activeKey?.id || 'K-0482' }}</span>
+        </div>
+        <div class="giant-key"><UiPixelIcon name="key" :size="110" /></div>
+        <p>
+          {{ activeKey?.painLabel || 'АВТОМАТИЗАЦИЯ' }}<br />
+          {{ activeKey?.industry || 'ОБРАБОТКИ ЗАЯВОК' }}
+        </p>
+        <div class="timer">
+          <small>ОСТАЛОСЬ</small>
+          <b>{{ activeKey?.daysLeft ?? 14 }}</b>
+          <span>ДНЕЙ</span>
         </div>
       </article>
-      <article class="dev-card">
-        <p class="dev-kicker">Доступ</p>
-        <h2 v-if="access === 'exclusive-you'">Этот заказ под вашим ключом</h2>
-        <h2 v-else-if="access === 'locked-by-other'">Ключ у другого разработчика</h2>
-        <h2 v-else>Можно взять в работу</h2>
-        <p class="dev-muted">{{ hero.industry }} · {{ hero.deadline }} · {{ hero.budget }}</p>
-        <div style="margin-top: 28px">
-          <p class="dev-muted">AI-интеграция</p>
-          <div class="dev-meter">
-            <i v-for="n in 10" :key="n" :class="{ on: n <= 8 }" />
-          </div>
+
+      <article class="stats-panel dark-panel">
+        <div class="panel-head">
+          <span>СТАТИСТИКА / 30 ДНЕЙ</span>
+          <UiPixelIcon name="chart" />
         </div>
+        <div class="stats-row"><b>8</b><span>НОВЫХ<br />СОВПАДЕНИЙ</span></div>
+        <div class="stats-row"><b>3</b><span>ЗАЯВКИ<br />НА ПИЛОТ</span></div>
+        <div class="sparkline"><i /><i /><i /><i /><i /><i /><i /><i /></div>
       </article>
-    </div>
+
+      <article class="expertise-mini">
+        <span>МОЯ ЭКСПЕРТИЗА</span>
+        <h3>AI-интеграции</h3>
+        <strong>ПРОДВИНУТЫЙ / 86</strong>
+        <div class="block-meter">
+          <i v-for="n in 10" :key="n" :class="{ on: n <= 9 }" />
+        </div>
+        <NuxtLink to="/developer/categories">ВСЕ КАТЕГОРИИ →</NuxtLink>
+      </article>
+    </section>
   </div>
 </template>

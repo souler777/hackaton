@@ -2,7 +2,15 @@
 definePageMeta({ layout: 'auth' })
 
 const auth = useAuthStore()
+const route = useRoute()
 const selected = ref<'entrepreneur' | 'developer' | null>(auth.role)
+
+onMounted(() => {
+  const q = route.query.role
+  if (q === 'entrepreneur' || q === 'developer') {
+    selected.value = q
+  }
+})
 
 function pick(role: 'entrepreneur' | 'developer') {
   selected.value = role
@@ -16,55 +24,48 @@ function continueNext() {
 </script>
 
 <template>
-  <div>
-    <p class="eyebrow">Начало работы</p>
-    <h1 class="display">Кто вы в этой<br />экосистеме?</h1>
+  <p class="reg-v2-kicker">НАЧАЛО РАБОТЫ</p>
+  <h1 class="reg-v2-title">Выберите<br />свою роль</h1>
 
-    <div class="grid-2" style="margin-top: 40px">
-      <button
-        type="button"
-        class="card-select"
-        :class="selected === 'entrepreneur' ? 'card-select--light card-select--active' : ''"
-        @click="pick('entrepreneur')"
-      >
-        <div>
-          <div class="card-select__meta">
-            <img src="~/assets/brand/chart.svg" alt="" width="42" height="42" />
-            <span>01</span>
-          </div>
-          <h3 style="margin-top: 80px">Предприниматель</h3>
-          <p>Есть задача, которой нужен проверенный технологический ответ.</p>
-        </div>
-        <div class="card-select__cta">
-          {{ selected === 'entrepreneur' ? 'Выбрано →' : 'Выбрать →' }}
-        </div>
-      </button>
+  <div class="reg-v2-cards">
+    <button
+      type="button"
+      class="reg-v2-card"
+      :class="{ 'is-selected': selected === 'entrepreneur' }"
+      @click="pick('entrepreneur')"
+    >
+      <div class="reg-v2-card-head">
+        <span class="reg-v2-card-num">01</span>
+        <img class="reg-v2-card-icon" src="/figma-icons/building-2.svg" alt="" />
+      </div>
+      <h2>Предприниматель</h2>
+      <p>Ищу решение для бизнеса.</p>
+      <span class="reg-v2-card-cta">
+        {{ selected === 'entrepreneur' ? 'ВЫБРАНО' : 'ВЫБРАТЬ' }} →
+      </span>
+    </button>
 
-      <button
-        type="button"
-        class="card-select"
-        :class="selected === 'developer' ? 'card-select--light card-select--active' : ''"
-        @click="pick('developer')"
-      >
-        <div>
-          <div class="card-select__meta">
-            <img src="~/assets/brand/grid.svg" alt="" width="42" height="42" />
-            <span>02</span>
-          </div>
-          <h3 style="margin-top: 80px">Разработчик</h3>
-          <p>Есть компетенции, чтобы решать реальные бизнес-проблемы.</p>
-        </div>
-        <div class="card-select__cta">
-          {{ selected === 'developer' ? 'Выбрано →' : 'Выбрать →' }}
-        </div>
-      </button>
-    </div>
+    <button
+      type="button"
+      class="reg-v2-card"
+      :class="{ 'is-selected': selected === 'developer' }"
+      @click="pick('developer')"
+    >
+      <div class="reg-v2-card-head">
+        <span class="reg-v2-card-num">02</span>
+        <img class="reg-v2-card-icon" src="/figma-icons/code-xml.svg" alt="" />
+      </div>
+      <h2>Разработчик</h2>
+      <p>Решаю задачи бизнеса.</p>
+      <span class="reg-v2-card-cta">
+        {{ selected === 'developer' ? 'ВЫБРАНО' : 'ВЫБРАТЬ' }} →
+      </span>
+    </button>
+  </div>
 
-    <div class="row row--end" style="margin-top: 40px">
-      <button class="btn" type="button" :disabled="!selected" @click="continueNext">
-        Продолжить
-        <img src="~/assets/brand/arrow.svg" alt="" width="18" height="18" />
-      </button>
-    </div>
+  <div class="reg-v2-actions">
+    <button class="reg-v2-btn reg-v2-btn--primary" type="button" :disabled="!selected" @click="continueNext">
+      ПРОДОЛЖИТЬ  →
+    </button>
   </div>
 </template>
