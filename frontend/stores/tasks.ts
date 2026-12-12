@@ -1,78 +1,78 @@
 import { defineStore } from 'pinia'
-import type { Task, TaskStatus } from '~/types/models'
-import { mockTasks } from '~/mocks/tasks'
-import { reviewTz } from '~/mocks/ai'
+import type { AiTaskReview, MatchItem, RoleSwap, Task, TaskRewriteSuggestion, TaskWrite } from '~/types/models'
 
-function uid() {
-  return `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
-}
-
-/** [Customer] — entrepreneur tasks / TZ roadmap */
+/** Entrepreneur tasks (ТЗ): CRUD, AI review, publish, matching, role swaps. */
 export const useTasksStore = defineStore('tasks', {
   state: () => ({
-    items: [...mockTasks] as Task[],
-    draftId: null as string | null,
+    items: [] as Task[],
+    loaded: false,
+    loading: false,
+    reviews: {} as Record<string, AiTaskReview>,
+    matches: {} as Record<string, MatchItem[]>,
   }),
   getters: {
     byId: (s) => (id: string) => s.items.find((t) => t.id === id),
-    draft: (s) => s.items.find((t) => t.id === s.draftId) || null,
-    forEntrepreneur: (s) => s.items,
+    active: (s) => s.items.filter((t) => !['done', 'expired'].includes(t.status)),
   },
   actions: {
-    createDraft(partial: Partial<Task> = {}) {
-      const id = uid()
-      const task: Task = {
-        id,
-        title: partial.title || '',
-        industry: partial.industry || '',
-        pain: partial.pain || '',
-        constraints: partial.constraints || '',
-        expectedResult: partial.expectedResult || '',
-        kpi: partial.kpi || '',
-        status: 'draft',
-        aiFlags: [],
-        unrealistic: false,
-        entrepreneurId: 'u-ent-1',
-        painId: partial.painId,
-      }
-      this.items.unshift(task)
-      this.draftId = id
+    upsert(task: Task) {
+      const i = this.items.findIndex((t) => t.id === task.id)
+      if (i >= 0) this.items[i] = task
+      else this.items.unshift(task)
       return task
     },
-    updateTask(id: string, partial: Partial<Task>) {
-      const idx = this.items.findIndex((t) => t.id === id)
-      if (idx < 0) return null
-      this.items[idx] = { ...this.items[idx], ...partial }
-      return this.items[idx]
-    },
-    runAiReview(id: string) {
-      const task = this.byId(id)
-      if (!task) return null
-      const review = reviewTz(task)
-      return this.updateTask(id, {
-        aiFlags: review.aiFlags,
-        unrealistic: review.unrealistic,
-      })
-    },
-    publish(id: string, force = false) {
-      const task = this.runAiReview(id)
-      if (!task) return { ok: false as const, reason: 'not_found' }
-      if (task.unrealistic && !force) {
-        return { ok: false as const, reason: 'unrealistic' as const, task }
+    async fetchAll(force = false) {
+      if (this.loaded && !force) return this.items
+      this.loading = true
+      try {
+        this.items = await api<Task[]>('/tasks')
+        this.loaded = true
+      } finally {
+        this.loading = false
       }
-      const painId =
-        task.painId ||
-        `pain-${(task.pain || task.title || id).toLowerCase().replace(/\s+/g, '-').slice(0, 40)}`
-      this.updateTask(id, { status: 'published' as TaskStatus, painId })
-      this.updateTask(id, { status: 'matching' })
-      return { ok: true as const, task: this.byId(id)! }
+      return this.items
     },
-    fromUpload(fileName: string) {
-      return this.createDraft({
-        title: `ТЗ из файла: ${fileName}`,
-        pain: 'загружено из файла — уточните на roadmap',
-        industry: '',
-      })
+    async fetchOne(id: string) {
+      return this.upsert(await api<Task>(`/tasks/${id}`))
+    },
+    async create(body: TaskWrite = {}) {
+      return this.upsert(await api<Task>('/tasks', { method: 'POST', body }))
+    },
+    async upload(file: File) {
+      const form = new FormData()
+      form.append('file', file)
+      return this.upsert(await api<Task>('/tasks/upload', { method: 'POST', body: form }))
+    },
+    async patch(id: string, body: TaskWrite) {
+      return this.upsert(await api<Task>(`/tasks/${id}`, { method: 'PATCH', body }))
+    },
+    async aiReview(id: string) {
+      const review = await api<AiTaskReview>(`/tasks/${id}/ai-review`, { method: 'POST' })
+      this.reviews[id] = review
+      const task = this.byId(id)
+      if (task) Object.assign(task, { aiFlags: review.aiFlags, unrealistic: review.unrealistic })
+      return review
+    },
+    async publish(id: string, force = false) {
+      return this.upsert(await api<Task>(`/tasks/${id}/publish`, { method: 'POST', query: force ? { force: true } : {} }))
+    },
+    async freeze(id: string, reason?: string) {
+      return this.upsert(await api<Task>(`/tasks/${id}/freeze`, { method: 'POST', body: { reason: reason || null } }))
+    },
+    async unfreeze(id: string) {
+      return this.upsert(await api<Task>(`/tasks/${id}/unfreeze`, { method: 'POST' }))
+    },
+    async fetchMatches(id: string) {
+      const list = await api<MatchItem[]>(`/tasks/${id}/matches`)
+      this.matches[id] = list
+      return list
+    },
+    rewrite(taskId: string) {
+      return api<{ suggestions: TaskRewriteSuggestion[] }>('/ai/task-rewrite', { method: 'POST', body: { taskId } })
+    },
+    /** Idempotent: returns the open swap for this pair if there is one. */
+    startRoleSwap(taskId: string, developerId: string) {
+      return api<RoleSwap>('/role-swaps', { method: 'POST', body: { taskId, developerId } })
     },
   },
 })

@@ -1,40 +1,83 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'entrepreneur' })
+useHead({ title: 'Профиль — Ключ' })
 
 const auth = useAuthStore()
-const name = ref(auth.displayName)
+const tasks = useTasksStore()
+const pilots = usePilotsStore()
 
-function save() {
-  auth.setDisplayName(name.value)
+onMounted(() => {
+  tasks.fetchAll().catch(() => undefined)
+  pilots.fetchAll().catch(() => undefined)
+})
+
+const confirmed = computed(() => pilots.items.filter((p) => p.status === 'confirmed').length)
+
+function logout() {
+  auth.logout()
+  navigateTo('/')
 }
 </script>
 
 <template>
-  <div>
-    <p class="eyebrow">Профиль</p>
-    <h1 class="display">Данные заказчика</h1>
-    <div class="panel" style="max-width: 520px">
-      <div class="field">
-        <label>Имя / компания</label>
-        <input v-model="name" type="text" @change="save" />
+  <div class="page">
+    <div class="pf">
+      <div class="card card--dark pf__ava">
+        <span>{{ auth.initials }}</span>
       </div>
-      <div class="field">
-        <label>Email</label>
-        <input :value="auth.email" type="email" disabled />
-      </div>
-      <div class="row">
-        <span class="badge">роль: {{ auth.role || '—' }}</span>
-        <span class="badge">формат: {{ auth.workFormat || '—' }}</span>
-        <span class="badge" :class="auth.companyVerified ? 'badge--ok' : ''">
-          Госуслуги: {{ auth.companyVerified ? 'верифицировано' : 'нет' }}
-        </span>
-      </div>
-      <div class="row" style="margin-top: 24px">
-        <button class="btn" type="button" @click="save">Сохранить</button>
-        <button class="btn btn--ghost" type="button" @click="auth.logout(); navigateTo('/')">
-          Выйти
-        </button>
-      </div>
+      <UiHero :eyebrow="auth.companyVerified ? 'Компания подтверждена' : 'Профиль предпринимателя'" :title="auth.displayName" size="md" :sub="auth.email" :icon="auth.companyVerified ? 'shield' : 'user'" />
+      <UiStatTile :value="tasks.items.length" label="Задач" tone="blue" />
+    </div>
+
+    <div class="grid-3">
+      <section class="card">
+        <p class="eyebrow">01 / Формат</p>
+        <h3 class="h3">{{ auth.workFormat === 'company' ? 'Компания' : 'Самостоятельно' }}</h3>
+        <p class="small muted" style="margin: 0">
+          {{ auth.workFormat === 'company' ? (auth.companyVerified ? 'Реквизиты получены через Госуслуги' : 'Ждёт верификации') : 'Самозанятый или ИП' }}
+        </p>
+      </section>
+      <section class="card">
+        <p class="eyebrow">02 / Пилоты</p>
+        <h3 class="h3">{{ pilots.running.length }} в работе · {{ confirmed }} подтверждено</h3>
+        <NuxtLink to="/entrepreneur/pilots" class="link small">Открыть пилоты →</NuxtLink>
+      </section>
+      <section class="card card--grey">
+        <p class="eyebrow">03 / Аккаунт</p>
+        <h3 class="h3">Роль: предприниматель</h3>
+        <button type="button" class="btn btn--dark btn--sm" style="margin-top: 8px" @click="logout">Выйти <UiIcon name="logout" :size="14" /></button>
+      </section>
     </div>
   </div>
 </template>
+
+<style scoped>
+.pf {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) 200px;
+  gap: 14px;
+}
+
+.pf__ava {
+  display: flex;
+  align-items: flex-start;
+  border-radius: var(--r-lg);
+}
+
+.pf__ava span {
+  font-family: var(--font-display);
+  font-size: 72px;
+  font-weight: 600;
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+@media (max-width: 900px) {
+  .pf {
+    grid-template-columns: 1fr;
+  }
+  .pf__ava {
+    display: none;
+  }
+}
+</style>

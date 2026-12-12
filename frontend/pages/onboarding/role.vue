@@ -1,16 +1,28 @@
 <script setup lang="ts">
+import type { UserRole } from '~/types/models'
+
 definePageMeta({ layout: 'auth' })
+useHead({ title: 'Выбор роли — Ключ' })
 
 const auth = useAuthStore()
-const selected = ref<'entrepreneur' | 'developer' | null>(auth.role)
+/** the server locks the role once it is saved */
+const locked = computed(() => Boolean(auth.role))
+const selected = ref<UserRole | null>(auth.role || auth.pendingRole)
 
-function pick(role: 'entrepreneur' | 'developer') {
+const options = [
+  { role: 'entrepreneur' as const, n: '01', icon: 'doc', title: 'Предприниматель', text: 'Ищу решение для бизнеса.' },
+  { role: 'developer' as const, n: '02', icon: 'grid', title: 'Разработчик', text: 'Решаю задачи бизнеса.' },
+]
+
+function pick(role: UserRole) {
+  if (locked.value) return
   selected.value = role
+  auth.pendingRole = role
 }
 
-function continueNext() {
+function next() {
   if (!selected.value) return
-  auth.setRole(selected.value)
+  auth.pendingRole = selected.value
   navigateTo('/onboarding/format')
 }
 </script>
@@ -18,52 +30,36 @@ function continueNext() {
 <template>
   <div>
     <p class="eyebrow">Начало работы</p>
-    <h1 class="display">Кто вы в этой<br />экосистеме?</h1>
+    <h1 class="display title-in"><span><span>Выберите</span></span><span><span>свою роль</span></span></h1>
 
-    <div class="grid-2" style="margin-top: 40px">
+    <div class="grid-2 stagger" style="margin-top: 36px">
       <button
+        v-for="o in options"
+        :key="o.role"
         type="button"
-        class="card-select"
-        :class="selected === 'entrepreneur' ? 'card-select--light card-select--active' : ''"
-        @click="pick('entrepreneur')"
+        class="choice"
+        :class="{ 'is-active': selected === o.role }"
+        :disabled="locked && selected !== o.role"
+        :aria-pressed="selected === o.role"
+        @click="pick(o.role)"
       >
-        <div>
-          <div class="card-select__meta">
-            <img src="~/assets/brand/chart.svg" alt="" width="42" height="42" />
-            <span>01</span>
-          </div>
-          <h3 style="margin-top: 80px">Предприниматель</h3>
-          <p>Есть задача, которой нужен проверенный технологический ответ.</p>
-        </div>
-        <div class="card-select__cta">
-          {{ selected === 'entrepreneur' ? 'Выбрано →' : 'Выбрать →' }}
-        </div>
-      </button>
-
-      <button
-        type="button"
-        class="card-select"
-        :class="selected === 'developer' ? 'card-select--light card-select--active' : ''"
-        @click="pick('developer')"
-      >
-        <div>
-          <div class="card-select__meta">
-            <img src="~/assets/brand/grid.svg" alt="" width="42" height="42" />
-            <span>02</span>
-          </div>
-          <h3 style="margin-top: 80px">Разработчик</h3>
-          <p>Есть компетенции, чтобы решать реальные бизнес-проблемы.</p>
-        </div>
-        <div class="card-select__cta">
-          {{ selected === 'developer' ? 'Выбрано →' : 'Выбрать →' }}
-        </div>
+        <span class="choice__top">
+          {{ o.n }}
+          <UiIcon :name="o.icon" :size="30" />
+        </span>
+        <h3>{{ o.title }}</h3>
+        <p>{{ o.text }}</p>
+        <span class="choice__cta">{{ selected === o.role ? 'Выбрано →' : 'Выбрать →' }}</span>
       </button>
     </div>
 
-    <div class="row row--end" style="margin-top: 40px">
-      <button class="btn" type="button" :disabled="!selected" @click="continueNext">
-        Продолжить
-        <img src="~/assets/brand/arrow.svg" alt="" width="18" height="18" />
+    <p v-if="locked" class="form-note" style="margin-top: 16px">
+      Роль уже закреплена за аккаунтом. Для другой роли нужен отдельный аккаунт.
+    </p>
+
+    <div class="row row--end" style="margin-top: 24px">
+      <button class="btn" type="button" :disabled="!selected" @click="next">
+        Продолжить <UiIcon name="arrow" :size="16" class="arrow" />
       </button>
     </div>
   </div>

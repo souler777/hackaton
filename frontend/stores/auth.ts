@@ -1,102 +1,143 @@
-import { defineStore } from 'pinia'
-import type { UserRole, WorkFormat } from '~/types/models'
+import { defineStore, getActivePinia } from 'pinia'
+import type { AuthResponse, MagicLinkSent, User, UserRole, WorkFormat } from '~/types/models'
 
-const STORAGE_KEY = 'kluch-auth'
+const STORAGE_KEY = 'splav-auth'
 
-type AuthState = {
-  email: string
-  displayName: string
-  role: UserRole | null
-  workFormat: WorkFormat | null
-  companyVerified: boolean
-  isAuthenticated: boolean
-}
+type Saved = { accessToken: string; refreshToken: string; user: User | null }
 
-function load(): AuthState | null {
+function load(): Saved | null {
   if (!import.meta.client) return null
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as AuthState) : null
+    return raw ? (JSON.parse(raw) as Saved) : null
   } catch {
     return null
   }
 }
 
-/**
- * [Customer] writes during onboarding.
- * [Dev] read-only.
- */
+/** Session: JWT pair + current user. Source of truth is GET /auth/me. */
 export const useAuthStore = defineStore('auth', {
-  state: (): AuthState => ({
-    email: '',
-    displayName: '',
-    role: null,
-    workFormat: null,
-    companyVerified: false,
-    isAuthenticated: false,
+  state: () => ({
+    accessToken: '',
+    refreshToken: '',
+    user: null as User | null,
+    /** role picked on /onboarding/role, sent to the server together with the format */
+    pendingRole: null as UserRole | null,
+    ready: false,
   }),
   getters: {
-    isEntrepreneur: (s) => s.role === 'entrepreneur',
-    isDeveloper: (s) => s.role === 'developer',
-    homePath: (s) => {
-      if (s.role === 'developer') return '/developer/orders'
-      if (s.role === 'entrepreneur') return '/entrepreneur/tasks'
-      return '/onboarding/role'
+    isAuthenticated: (s) => Boolean(s.accessToken && s.user),
+    role: (s) => s.user?.role ?? null,
+    workFormat: (s) => s.user?.workFormat ?? null,
+    companyVerified: (s) => Boolean(s.user?.companyVerified),
+    displayName: (s) => s.user?.displayName || s.user?.email?.split('@')[0] || '',
+    email: (s) => s.user?.email || '',
+    /** a person's first name, or the whole company name («Северная линия») */
+    firstName(): string {
+      if (isCompanyName(this.displayName)) return personName(this.displayName)
+      return (this.displayName || '').split(/\s+/)[0] || ''
     },
-    onboardingDone: (s) => Boolean(s.role && s.workFormat && (s.workFormat === 'solo' || s.companyVerified)),
+    initials(): string {
+      return initialsOf(this.displayName || 'К')
+    },
+    onboardingDone: (s) => {
+      const u = s.user
+      return Boolean(u?.role && u.workFormat && (u.workFormat === 'solo' || u.companyVerified))
+    },
+    homePath(): string {
+      if (!this.isAuthenticated) return '/auth/login'
+      if (!this.onboardingDone) return this.nextOnboardingStep
+      return this.role === 'developer' ? '/developer' : '/entrepreneur'
+    },
+    nextOnboardingStep: (s) => {
+      const u = s.user
+      if (!u?.role) return '/onboarding/role'
+      if (!u.workFormat) return '/onboarding/format'
+      if (u.workFormat === 'company' && !u.companyVerified) return '/onboarding/gosuslugi'
+      return '/onboarding/done'
+    },
   },
   actions: {
     hydrate() {
       const saved = load()
-      if (!saved) return
-      Object.assign(this, saved)
+      if (saved) {
+        this.accessToken = saved.accessToken
+        this.refreshToken = saved.refreshToken
+        this.user = saved.user
+      }
     },
     persist() {
       if (!import.meta.client) return
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({
-          email: this.email,
-          displayName: this.displayName,
-          role: this.role,
-          workFormat: this.workFormat,
-          companyVerified: this.companyVerified,
-          isAuthenticated: this.isAuthenticated,
+        JSON.stringify({ accessToken: this.accessToken, refreshToken: this.refreshToken, user: this.user }),
+      )
+    },
+    applySession(res: AuthResponse) {
+      this.accessToken = res.accessToken
+      this.refreshToken = res.refreshToken
+      this.user = res.user
+      this.persist()
+    },
+    async login(email: string, password: string) {
+      this.applySession(await api<AuthResponse>('/auth/login', { method: 'POST', body: { email, password }, auth: false }))
+    },
+    async register(email: string, password: string, displayName: string) {
+      this.applySession(
+        await api<AuthResponse>('/auth/register', {
+          method: 'POST',
+          body: { email, password, displayName: displayName || email.split('@')[0] },
+          auth: false,
         }),
       )
     },
-    register(email: string, _password: string, displayName: string) {
-      this.email = email
-      this.displayName = displayName || email.split('@')[0]
-      this.isAuthenticated = true
-      this.persist()
+    requestMagicLink(email: string, displayName?: string) {
+      return api<MagicLinkSent>('/auth/magic-link', {
+        method: 'POST',
+        body: { email, displayName: displayName || null },
+        auth: false,
+      })
     },
-    login(email: string, _password: string) {
-      this.email = email
-      if (!this.displayName) this.displayName = email.split('@')[0]
-      this.isAuthenticated = true
-      this.persist()
+    async verifyMagicLink(token: string) {
+      this.applySession(await api<AuthResponse>('/auth/magic-link/verify', { method: 'POST', body: { token }, auth: false }))
     },
-    setRole(role: UserRole) {
-      this.role = role
-      this.persist()
+    async refresh(): Promise<boolean> {
+      if (!this.refreshToken) return false
+      try {
+        const pair = await $fetch<{ accessToken: string; refreshToken: string }>('/auth/refresh', {
+          baseURL: useRuntimeConfig().public.apiBase as string,
+          method: 'POST',
+          body: { refreshToken: this.refreshToken },
+        })
+        this.accessToken = pair.accessToken
+        this.refreshToken = pair.refreshToken
+        this.persist()
+        return true
+      } catch {
+        return false
+      }
     },
-    setWorkFormat(format: WorkFormat) {
-      this.workFormat = format
-      if (format === 'solo') this.companyVerified = false
+    async fetchMe() {
+      if (!this.accessToken) return null
+      this.user = await api<User>('/auth/me')
       this.persist()
+      return this.user
     },
-    setVerified(value: boolean) {
-      this.companyVerified = value
+    async saveOnboarding(patch: { role: UserRole; workFormat?: WorkFormat | null; companyVerified?: boolean | null }) {
+      this.user = await api<User>('/auth/me/onboarding', { method: 'PATCH', body: patch })
+      this.pendingRole = null
       this.persist()
-    },
-    setDisplayName(name: string) {
-      this.displayName = name
-      this.persist()
+      return this.user
     },
     logout() {
-      this.$reset()
+      this.accessToken = ''
+      this.refreshToken = ''
+      this.user = null
+      this.pendingRole = null
       if (import.meta.client) localStorage.removeItem(STORAGE_KEY)
+      // drop cached data of the previous account
+      const stores = (getActivePinia() as any)?._s as Map<string, { $reset?: () => void }> | undefined
+      for (const id of ['tasks', 'developer', 'keys', 'pilots', 'notifications']) stores?.get(id)?.$reset?.()
     },
   },
 })

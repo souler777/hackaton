@@ -1,38 +1,39 @@
+<script setup lang="ts">
+import type { NavItem } from '~/types/ui'
+
+const notifications = useNotificationsStore()
+
+const items = computed<NavItem[]>(() => [
+  { to: '/developer', label: 'Кабинет', exact: true },
+  { to: '/developer/orders', label: 'Заказы' },
+  { to: '/developer/categories', label: 'Мои категории' },
+  { to: '/developer/keys', label: 'Ключи' },
+  { to: '/developer/pilots', label: 'Пилоты' },
+  { to: '/developer/profile', label: 'Профиль' },
+])
+
+onMounted(() => notifications.startPolling())
+onBeforeUnmount(() => notifications.stopPolling())
+</script>
+
 <template>
-  <div class="dev-shell">
-    <header class="dev-top">
-      <NuxtLink to="/developer" class="dev-logo"><i />сплав</NuxtLink>
-      <nav class="dev-nav">
-        <NuxtLink to="/developer/orders">Заказы</NuxtLink>
-        <NuxtLink to="/developer/categories">Компетенции</NuxtLink>
-        <NuxtLink to="/developer/keys">Ключи</NuxtLink>
-        <NuxtLink to="/developer/pilots">Пилоты</NuxtLink>
-        <NuxtLink to="/developer/notifications">
-          Уведомления
-          <span v-if="unread > 0" class="dev-badge">{{ unread }}</span>
-        </NuxtLink>
-        <NuxtLink to="/developer/profile">Профиль</NuxtLink>
-      </nav>
-      <NuxtLink to="/developer/profile" class="dev-avatar">МВ</NuxtLink>
-    </header>
-    <main class="dev-main">
+  <div class="shell">
+    <AppNav :items="items" home="/developer" />
+    <main class="container shell__main">
       <slot />
     </main>
+    <AppFooter home="/developer" />
   </div>
 </template>
 
-<script setup lang="ts">
-useHead({
-  link: [
-    {
-      rel: 'stylesheet',
-      href: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap',
-    },
-  ],
-})
+<style scoped>
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
 
-const developer = useDeveloperStore()
-const unread = computed(() => developer.unread)
-</script>
-
-<style src="~/assets/css/developer.css"></style>
+.shell__main {
+  flex: 1;
+}
+</style>
