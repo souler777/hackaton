@@ -98,7 +98,7 @@ def test_publish_blocks_unrealistic_unless_forced(api):
     ent = api.user("e@example.com", "entrepreneur")
     t = api.post("/tasks", ent, json={"title": "Хотим ИИ", "pain": "всё плохо"}).json()
     review = api.post(f"/tasks/{t['id']}/ai-review", ent).json()
-    assert review["unrealistic"] is True and "не задан KPI" in review["aiFlags"] and review["hints"]
+    assert review["unrealistic"] is True and "не задан измеримый результат" in review["aiFlags"] and review["hints"]
 
     r = api.post(f"/tasks/{t['id']}/publish", ent)
     assert r.status_code == 400 and r.json()["code"] == "task_unrealistic"
@@ -228,4 +228,4 @@ def test_notifications_read(api, world):
 
 def test_error_shape(api):
     r = api.post("/auth/register", json={"email": "bad", "password": "1"})
-    assert r.status_code == 422 and r.json()["code"] == "validation_error" and isinstance(r.json()["detail"], list)
+    assert r.status_code == 422 and r.json()["code"] == "validation_error" and isinstance(r.json()["detail"]["fields"], list)

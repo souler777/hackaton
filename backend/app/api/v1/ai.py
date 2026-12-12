@@ -23,6 +23,7 @@ from app.schemas.models import (
     SimilarPilot,
     SimilarPilotsResponse,
     TaskIdRequest,
+    TaskRewriteRequest,
     TaskRewriteResponse,
     TaskRewriteSuggestion,
     TranslateRequest,
@@ -71,9 +72,10 @@ async def demo_review(body: Annotated[DemoReviewRequest, Body(openapi_examples=E
 
 
 @router.post("/task-rewrite", response_model=TaskRewriteResponse)
-async def task_rewrite(body: Annotated[TaskIdRequest, Body(openapi_examples=EX.TASK_ID_ENTREPRENEUR)], user: Entrepreneur, session: Session):
+async def task_rewrite(body: Annotated[TaskRewriteRequest, Body(openapi_examples=EX.TASK_REWRITE)], user: Entrepreneur, session: Session):
+    """Suggestions only for the requested fields (the current constructor step); facts and numbers of the user are kept."""
     task = await owned_task(session, body.taskId, user)
-    items = await get_ai().task_rewrite(TaskText.of(task))
+    items = await get_ai().task_rewrite(TaskText.of(task), body.fields)
     return TaskRewriteResponse(suggestions=[TaskRewriteSuggestion(**i) for i in items])
 
 
@@ -142,7 +144,7 @@ async def digest(profile: Developer, session: Session):
         .where(m.Pilot.developer_id == profile.id, m.Pilot.status == "active")
     )
     for pilot, task in pilots.all():
-        items.append(DigestItem(type="pilot_active", text=f"Пилот «{task.title}»: KPI {pilot.kpi}. Отправьте результат, когда будет готов.", refId=pilot.id))
+        items.append(DigestItem(type="pilot_active", text=f"Работа «{task.title}»: результат — {pilot.kpi}. Отправьте его, когда будет готов.", refId=pilot.id))
 
     swaps = await session.execute(
         select(m.RoleSwap, m.Task).join(m.Task, m.Task.id == m.RoleSwap.task_id)

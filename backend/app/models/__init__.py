@@ -25,6 +25,9 @@ class User(Base):
     role: Mapped[str | None] = mapped_column(String(20))
     work_format: Mapped[str | None] = mapped_column(String(20))
     company_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Entrepreneur profile (editable): legal entity name and a contact phone.
+    company_name: Mapped[str | None] = mapped_column(String(300))
+    phone: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
 
     profile: Mapped["DeveloperProfile | None"] = relationship(back_populates="user", uselist=False)
@@ -87,10 +90,14 @@ class Task(Base):
     constraints: Mapped[str] = mapped_column(Text, default="")
     expected_result: Mapped[str] = mapped_column(Text, default="")
     kpi: Mapped[str] = mapped_column(Text, default="")
+    # Price the entrepreneur is ready to pay, in rubles (None = by agreement).
+    budget: Mapped[int | None] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(20), default="draft", index=True)
     ai_flags: Mapped[list[str]] = mapped_column(JSON, default=list)
     unrealistic: Mapped[bool] = mapped_column(Boolean, default=False)
     pain_id: Mapped[str | None] = mapped_column(String(120), index=True)
+    # Published past the AI verdict («опубликовать всё равно») — shown as a mark on the card.
+    published_forced: Mapped[bool] = mapped_column(Boolean, default=False)
 
     published_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

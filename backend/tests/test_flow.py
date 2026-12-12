@@ -98,12 +98,17 @@ def test_happy_path_key_and_lock(api, world):
     assert r.status_code == 409 and r.json()["code"] == "pain_locked"
 
 
-def test_pilot_requires_passed_role_swap(api, world):
+def test_pilot_starts_without_role_swap(api, world):
+    ent, task = world["ent"], world["task"]
+    r = api.post("/pilots", ent, json={"taskId": task["id"], "developerId": "dev-nope"})
+    assert r.status_code == 404 and r.json()["code"] == "developer_not_found"
+    r = api.post("/pilots", ent, json={"taskId": task["id"], "developerId": world["dev_a_id"]})
+    assert r.status_code == 201 and r.json()["status"] == "active"
+
+
+def test_legacy_role_swap_still_judges_answers(api, world):
     ent, task = world["ent"], world["task"]
     swap = api.post("/role-swaps", ent, json={"taskId": task["id"], "developerId": world["dev_a_id"]}).json()
-    r = api.post("/pilots", ent, json={"taskId": task["id"], "developerId": world["dev_a_id"], "roleSwapId": swap["id"]})
-    assert r.status_code == 409 and r.json()["code"] == "role_swap_required"
-
     # Lazy answers fail the swap.
     api.post(f"/role-swaps/{swap['id']}/submit", ent, json={"asRole": "entrepreneur_as_developer", "answers": ["ок", "да"]})
     failed = api.post(f"/role-swaps/{swap['id']}/submit", world["dev_a"], json={"asRole": "developer_as_entrepreneur", "answers": ["норм"]}).json()

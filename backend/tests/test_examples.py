@@ -29,7 +29,7 @@ def test_tz_examples_parse_and_publish(api):
         assert api.post(f"/tasks/{t['id']}/publish", ent).json()["status"] == "published"
 
     bad = upload_tz(api, ent, "04-hr-bot-plohoe-tz.txt")
-    assert bad["unrealistic"] is True and "не задан KPI" in bad["aiFlags"]
+    assert bad["unrealistic"] is True and "не задан измеримый результат" in bad["aiFlags"]
     r = api.post(f"/tasks/{bad['id']}/publish", ent)
     assert r.status_code == 400 and r.json()["code"] == "task_unrealistic"
 

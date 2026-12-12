@@ -1,4 +1,4 @@
-"""Chat between the entrepreneur and the developer: opened when the entrepreneur likes the pilot."""
+"""Chat between the entrepreneur and the developer about a task (instead of the role swap)."""
 
 from typing import Annotated
 
@@ -7,29 +7,64 @@ from sqlalchemy import or_, select
 
 from app.api import examples as EX
 from app import models as m
-from app.api.deps import CurrentUser, Entrepreneur, Session
-from app.core.errors import forbidden, not_found
+from app.api.deps import CurrentUser, Session
+from app.core.errors import ApiError, conflict, forbidden, not_found
 from app.schemas.models import Chat, ChatCreate, ChatMessage, ChatMessageCreate
 from app.services import chats as svc
+from app.services import keys as key_rules
 
 router = APIRouter()
 
 
-@router.post("/chats", response_model=Chat, status_code=201)
+@router.post("/chats", response_model=Chat, status_code=201, responses={200: {"description": "Чат уже был — он и вернётся"}})
 async def open_chat(
-    body: Annotated[ChatCreate, Body(openapi_examples=EX.CHAT_CREATE)], user: Entrepreneur, session: Session, response: Response
+    body: Annotated[ChatCreate, Body(openapi_examples=EX.CHAT_CREATE)], user: CurrentUser, session: Session, response: Response
 ):
-    """Entrepreneur opens a chat with the pilot's developer. Idempotent: an existing chat comes back with 200."""
-    pilot = await session.get(m.Pilot, body.pilotId)
-    if pilot is None:
-        raise not_found("pilot_not_found")
-    task = await session.get(m.Task, pilot.task_id)
-    if task.entrepreneur_id != user.id:
-        raise forbidden("not_task_owner", "Открыть чат может только заказчик этого пилота.")
-    chat, created = await svc.open_for_pilot(session, pilot, task, opened_by="entrepreneur")
+    """Open (or get) the chat about a task.
+
+    - entrepreneur: `taskId` + `developerId` (from the matches list) or `pilotId`;
+    - developer: `taskId` of an open order — a reply to the order.
+    Idempotent: an existing chat comes back with 200.
+    """
+    if body.pilotId:
+        pilot = await session.get(m.Pilot, body.pilotId)
+        if pilot is None:
+            raise not_found("pilot_not_found")
+        task = await session.get(m.Task, pilot.task_id)
+        if task.entrepreneur_id != user.id:
+            raise forbidden("not_task_owner", "Открыть чат по работе может только заказчик.")
+        chat, created = await svc.open_for_pilot(session, pilot, task, opened_by="entrepreneur")
+        role = "entrepreneur"
+    else:
+        if not body.taskId:
+            raise ApiError(422, "validation_error", {"message": "Нужен taskId (и developerId для заказчика) или pilotId."})
+        task = await session.get(m.Task, body.taskId)
+        if task is None:
+            raise not_found("task_not_found")
+        if user.role == "entrepreneur":
+            if task.entrepreneur_id != user.id:
+                raise forbidden("not_task_owner", "Это не ваша задача.")
+            if not body.developerId or await session.get(m.DeveloperProfile, body.developerId) is None:
+                raise not_found("developer_not_found")
+            developer_id, role = body.developerId, "entrepreneur"
+        elif user.role == "developer":
+            developer_id = await svc.developer_profile_id(session, user)
+            if developer_id is None:
+                raise not_found("developer_profile_not_found")
+            role = "developer"
+        else:
+            raise forbidden("role_required", "Сначала выберите роль.")
+        existing = (
+            await session.execute(select(m.Chat).where(m.Chat.task_id == task.id, m.Chat.developer_id == developer_id))
+        ).scalars().first()
+        if existing is None:
+            if not task.is_open:
+                raise conflict("task_not_open", "Задача закрыта или ещё не опубликована — написать по ней нельзя.")
+            await key_rules.ensure_not_locked_for(session, task, developer_id)
+        chat, created = await svc.open_for_task(session, task, developer_id, role)
     if not created:
         response.status_code = 200
-    return await svc.chat_out(session, chat, "entrepreneur", user)
+    return await svc.chat_out(session, chat, role, user)
 
 
 @router.get("/chats", response_model=list[Chat])

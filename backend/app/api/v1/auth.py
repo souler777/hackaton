@@ -1,12 +1,14 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, Request
 from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
 
 from app.api import examples as EX
 from app import models as m
 from app.api.deps import CurrentUser, Session
 from app.core.errors import ApiError, conflict
+from app.core.passwords import login_guard
 from app.core.security import decode_token, hash_password, token_pair, verify_password
 from app.schemas import convert
 from app.schemas.models import (
@@ -16,6 +18,7 @@ from app.schemas.models import (
     MagicLinkSent,
     MagicLinkVerify,
     OnboardingPatch,
+    ProfilePatch,
     RefreshRequest,
     RegisterRequest,
     TokenPair,
@@ -33,7 +36,8 @@ async def register(body: Annotated[RegisterRequest, Body(openapi_examples=EX.REG
         raise conflict("email_taken", "Пользователь с таким email уже есть.")
     user = m.User(
         email=email,
-        password_hash=hash_password(body.password),
+        # bcrypt is CPU-bound: off the event loop, so reads of other users are not blocked meanwhile.
+        password_hash=await run_in_threadpool(hash_password, body.password),
         display_name=body.displayName.strip() or email.split("@")[0],
     )
     session.add(user)
@@ -41,12 +45,33 @@ async def register(body: Annotated[RegisterRequest, Body(openapi_examples=EX.REG
     return AuthResponse(user=convert.user(user), **token_pair(user.id))
 
 
-@router.post("/auth/login", response_model=AuthResponse)
-async def login(body: Annotated[LoginRequest, Body(openapi_examples=EX.LOGIN)], session: Session):
-    user = (await session.execute(select(m.User).where(m.User.email == body.email.lower()))).scalars().first()
+def _client_ip(request: Request) -> str | None:
+    # Behind nginx the socket peer is 127.0.0.1; nginx passes the real address in X-Real-IP.
+    return request.headers.get("x-real-ip") or (request.client.host if request.client else None)
+
+
+@router.post(
+    "/auth/login",
+    response_model=AuthResponse,
+    responses={429: {"description": "too_many_attempts — 5 неверных паролей за 15 минут"}},
+)
+async def login(body: Annotated[LoginRequest, Body(openapi_examples=EX.LOGIN)], session: Session, request: Request):
+    email = body.email.lower()
+    ip = _client_ip(request)
+    wait = login_guard.retry_after(email, ip)
+    if wait:
+        raise ApiError(
+            429,
+            "too_many_attempts",
+            {"message": f"Слишком много неверных попыток. Попробуйте через {max(1, wait // 60)} мин.", "retryAfter": wait},
+        )
+    user = (await session.execute(select(m.User).where(m.User.email == email))).scalars().first()
     # Magic-link accounts have no password: they sign in by link only.
-    if not user or not user.password_hash or not verify_password(body.password, user.password_hash):
+    ok = bool(user and user.password_hash) and await run_in_threadpool(verify_password, body.password, user.password_hash)
+    if not ok:
+        login_guard.failed(email, ip)
         raise ApiError(401, "invalid_credentials", "Неверный email или пароль.")
+    login_guard.succeeded(email)
     return AuthResponse(user=convert.user(user), **token_pair(user.id))
 
 
@@ -77,8 +102,33 @@ async def refresh(body: Annotated[RefreshRequest, Body(openapi_examples=EX.REFRE
 
 
 @router.get("/auth/me", response_model=User)
-async def me(user: CurrentUser):
-    return convert.user(user)
+async def me(user: CurrentUser, session: Session):
+    return convert.user(user, await _developer_id(session, user))
+
+
+@router.patch("/auth/me", response_model=User)
+async def patch_me(body: Annotated[ProfilePatch, Body(openapi_examples=EX.PROFILE_PATCH)], user: CurrentUser, session: Session):
+    """Edit the own profile: display name, company name, phone. Role and verification are not editable here."""
+    if body.displayName is not None:
+        user.display_name = body.displayName.strip()
+    if body.companyName is not None:
+        user.company_name = body.companyName.strip() or None
+    if body.phone is not None:
+        user.phone = body.phone.strip() or None
+    dev_id = await _developer_id(session, user)
+    if dev_id and body.displayName is not None:
+        profile = await session.get(m.DeveloperProfile, dev_id)
+        profile.name = user.display_name
+    await session.flush()
+    return convert.user(user, dev_id)
+
+
+async def _developer_id(session, user: m.User) -> str | None:
+    if user.role != "developer":
+        return None
+    return (
+        await session.execute(select(m.DeveloperProfile.id).where(m.DeveloperProfile.user_id == user.id))
+    ).scalars().first()
 
 
 @router.patch("/auth/me/onboarding", response_model=User)
@@ -99,4 +149,4 @@ async def onboarding(body: Annotated[OnboardingPatch, Body(openapi_examples=EX.O
         if profile is None:
             session.add(m.DeveloperProfile(user_id=user.id, name=user.display_name))
     await session.flush()
-    return convert.user(user)
+    return convert.user(user, await _developer_id(session, user))

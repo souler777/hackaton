@@ -17,6 +17,28 @@ from app.services.code_review.worker import FINAL, Job
 
 router = APIRouter()
 
+# Several projects can wait in the queue at once (the worker checks them one by one in the background).
+MAX_ACTIVE_PER_DEVELOPER = 5
+MAX_ACTIVE_UPLOADS = 2  # each queued ZIP is held in memory until its turn
+
+
+def _same_project(a: m.CodeReview, source: str, repo_key: str | None, name: str) -> bool:
+    if a.source != source:
+        return False
+    if source == "github":
+        return _repo_key(a.repo_url) == repo_key
+    return a.name.strip().lower() == name.strip().lower()
+
+
+def _repo_key(url: str | None) -> str | None:
+    if not url:
+        return None
+    try:
+        owner, repo, _ = fetch.parse_github(url)
+    except fetch.FetchError:
+        return url.strip().lower()
+    return f"{owner}/{repo}".lower()
+
 
 async def _start(request: Request, session, profile: m.DeveloperProfile, consent: bool, proof_id: str | None,
                  source: str, repo_url: str | None, name: str, upload: bytes | None) -> m.CodeReview:
@@ -26,11 +48,25 @@ async def _start(request: Request, session, profile: m.DeveloperProfile, consent
         raise ApiError(400, "consent_required", "Нужно согласие на отправку кода на AI-анализ.")
     if proof_id and not any(p.id == proof_id for p in profile.proofs):
         raise not_found("proof_not_found")
-    active = await session.execute(
-        select(m.CodeReview.id).where(m.CodeReview.developer_id == profile.id, m.CodeReview.status.not_in(FINAL))
-    )
-    if active.scalars().first():
-        raise conflict("review_in_progress", "Дождитесь окончания текущей проверки.")
+    mine = (
+        await session.execute(select(m.CodeReview).where(m.CodeReview.developer_id == profile.id))
+    ).scalars().all()
+    repo_key = _repo_key(repo_url) if source == "github" else None
+    same = [r for r in mine if _same_project(r, source, repo_key, name)]
+    if any(r.status != "failed" for r in same):
+        done = any(r.status == "done" for r in same)
+        raise conflict(
+            "review_duplicate",
+            "Этот проект уже проверен — отчёт в истории проверок." if done else "Этот проект уже стоит в очереди на проверку.",
+        )
+    active = [r for r in mine if r.status not in FINAL]
+    if len(active) >= MAX_ACTIVE_PER_DEVELOPER:
+        raise conflict("review_queue_full", f"В очереди уже {len(active)} проекта. Дождитесь, пока часть проверится.")
+    if source == "upload" and sum(1 for r in active if r.source == "upload") >= MAX_ACTIVE_UPLOADS:
+        raise conflict("review_queue_full", "Два архива уже ждут проверки. Добавьте следующий, когда один из них проверится.")
+    # A retry of a failed project replaces the failed entry, so the history has one row per project.
+    for r in same:
+        await session.delete(r)
     review = m.CodeReview(developer_id=profile.id, proof_id=proof_id, source=source, repo_url=repo_url, name=name)
     session.add(review)
     await session.flush()

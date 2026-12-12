@@ -27,11 +27,11 @@ async def task_matches(id: str, user: Entrepreneur, session: Session):
     for dev in devs:
         percent, rationale, categories = matching.score(dev, task)
         if key:
-            rationale = f"Держит ключ на эту боль. {rationale}"
+            rationale = f"Держит ключ на эту задачу. {rationale}"
         elif percent <= 0:
             continue
         items.append(MatchItem(developerId=dev.profile.id, matchPercent=percent, rationale=rationale, categories=categories))
-    items.sort(key=lambda i: -i.matchPercent)
+    items.sort(key=lambda i: (-i.matchPercent, i.developerId))
     return items[:MAX_MATCHES]
 
 
@@ -55,11 +55,16 @@ async def orders(profile: Developer, session: Session):
                 title=task.title,
                 pain=task.pain,
                 industry=task.industry,
-                budget=tx.parse_budget(task.expected_result),
+                budget=matching.budget_label(task),
                 deadline=tx.parse_deadline(task.expected_result),
                 matchPercent=percent,
                 access=key_rules.access_for(key, profile.id),
                 keyHolderId=key.holder_developer_id if key else None,
+                constraints=task.constraints,
+                kpi=task.kpi,
+                expectedResult=task.expected_result,
+                budgetRub=task.budget,
+                publishedForced=bool(task.published_forced),
             )
         )
     order = {"exclusive-you": 0, "open": 1, "locked-by-other": 2}

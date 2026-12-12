@@ -123,8 +123,16 @@ def test_guards(api, client, monkeypatch):
 
     monkeypatch.setattr(pipeline, "run", stuck)
     assert api.post("/code-reviews/upload", dev, files=z, data={"consent": "true"}).status_code == 202
+    # The same archive again is a duplicate; other projects queue up in the background.
     again = api.post("/code-reviews/upload", dev, files=z, data={"consent": "true"})
-    assert again.status_code == 409 and again.json()["code"] == "review_in_progress"
+    assert again.status_code == 409 and again.json()["code"] == "review_duplicate"
+    second = {"file": ("other.zip", make_zip(), "application/zip")}
+    assert api.post("/code-reviews/upload", dev, files=second, data={"consent": "true"}).status_code == 202
+    third = {"file": ("third.zip", make_zip(), "application/zip")}
+    assert api.post("/code-reviews/upload", dev, files=third, data={"consent": "true"}).json()["code"] == "review_queue_full"
+    assert api.post("/code-reviews", dev, json={"githubUrl": "https://github.com/a/b", "consent": True}).status_code == 202
+    dup = api.post("/code-reviews", dev, json={"githubUrl": "https://github.com/A/b/tree/main", "consent": True})
+    assert dup.json()["code"] == "review_duplicate"
 
 
 def test_github_review(api, monkeypatch):

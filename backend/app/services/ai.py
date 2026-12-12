@@ -31,10 +31,17 @@ class TaskText:
     constraints: str = ""
     expected_result: str = ""
     kpi: str = ""
+    budget: int | None = None
 
     @classmethod
     def of(cls, t: Any) -> "TaskText":
-        return cls(t.title, t.industry, t.pain, t.constraints, t.expected_result, t.kpi)
+        return cls(t.title, t.industry, t.pain, t.constraints, t.expected_result, t.kpi, getattr(t, "budget", None))
+
+    def field(self, name: str) -> str:
+        return {
+            "title": self.title, "industry": self.industry, "pain": self.pain, "constraints": self.constraints,
+            "kpi": self.kpi, "expectedResult": self.expected_result,
+        }.get(name, "")
 
     def joined(self) -> str:
         return " ".join([self.title, self.industry, self.pain, self.constraints, self.expected_result, self.kpi])
@@ -47,6 +54,57 @@ class Evidence:
     confirmed_pilot: bool = False
 
 
+REWRITE_FIELDS = ["pain", "constraints", "kpi", "expectedResult"]
+FIELD_MEANING = {
+    "title": "короткое название задачи",
+    "pain": "проблема бизнеса и сколько она стоит сейчас",
+    "constraints": "ограничения: интеграции, данные, что нельзя менять",
+    "kpi": "как измерим результат: показатель, порог, на скольких примерах",
+    "expectedResult": "срок, формат работы и что получит заказчик на выходе",
+}
+_NUM = re.compile(r"\d+(?:[.,]\d+)?")
+_DEADLINE_RE = re.compile(r"\d+\s*(дн|день|недел|нед|месяц|мес)", re.IGNORECASE)
+_ARTIFACT_RE = re.compile(r"прототип|отч[её]т|результат|решени|mvp|демо|сервис|бот|модел|интеграц|дашборд", re.IGNORECASE)
+_BUDGET_RE = re.compile(r"₽|руб|бюджет|тыс|млн|\$|доллар", re.IGNORECASE)
+
+
+def task_scores(t: TaskText) -> dict:
+    """Deterministic quality of a ТЗ, 0..100 per part. Adding detail never lowers a part."""
+    fields = [t.title, t.industry, t.pain, t.constraints, t.kpi, t.expected_result]
+    completeness = round(sum(1 for f in fields if len(f.strip()) > 3) / len(fields) * 100)
+    kpi = t.kpi.strip()
+    if not kpi:
+        result = 0
+    elif not tx.has_number(kpi):
+        result = 35
+    else:
+        result = 80 + (20 if len(kpi) > 30 or _DEADLINE_RE.search(kpi) else 0)
+    cond = t.expected_result
+    hits = sum(bool(x) for x in (_DEADLINE_RE.search(cond), t.budget or _BUDGET_RE.search(cond), _ARTIFACT_RE.search(cond)))
+    conditions = 0 if not cond.strip() and not t.budget else 40 + hits * 20
+    pain = 0 if not t.pain.strip() else (100 if tx.has_number(t.pain) else 50)
+    quality = round(0.3 * completeness + 0.3 * result + 0.25 * conditions + 0.15 * pain)
+    return {"completeness": completeness, "result": result, "conditions": conditions, "pain": pain, "quality": quality}
+
+
+def grounded(t: TaskText, field: str, suggestion: str) -> bool:
+    """A model suggestion is kept only if it stays on this task and keeps the user's facts."""
+    if not suggestion or len(suggestion) > 800:
+        return False
+    original = t.field(field)
+    # Every number the user wrote in this field must survive; new numbers may only come from the task itself.
+    own = set(_NUM.findall(original))
+    task_numbers = set(_NUM.findall(t.joined() + " " + str(t.budget or "")))
+    new = set(_NUM.findall(suggestion))
+    if not own <= new or not new <= task_numbers | own:
+        return False
+    sugg = tx.stems(suggestion)
+    if original.strip():
+        return tx.overlap(sugg, tx.stems(original)) >= 0.3
+    # Empty field: the suggestion must at least talk about this task.
+    return bool(sugg & tx.stems(f"{t.title} {t.pain} {t.industry}"))
+
+
 # ------------------------------------------------------------------ mock
 
 
@@ -54,40 +112,41 @@ class MockAi:
     name = "mock"
 
     async def review_task(self, t: TaskText) -> dict:
+        """Server rules only: the same text always gets the same flags, verdict and score."""
         flags: list[str] = []
         hints: list[str] = []
         if not t.pain.strip():
-            flags.append("не описана боль")
-            hints.append("Добавьте конкретную боль бизнеса.")
+            flags.append("не описана проблема")
+            hints.append("Опишите проблему бизнеса: что именно сейчас мешает.")
         elif not tx.has_number(t.pain):
-            hints.append("Сделайте боль измеримой: часы, деньги, доля ошибок.")
+            hints.append("Сделайте проблему измеримой: сколько часов, денег или ошибок она стоит.")
         if not t.kpi.strip():
-            flags.append("не задан KPI")
-            hints.append("Без KPI нельзя подтвердить пилот и выдать ключ.")
+            flags.append("не задан измеримый результат")
+            hints.append("Без измеримого результата нельзя подтвердить работу и выдать ключ.")
         elif not tx.has_number(t.kpi):
-            flags.append("KPI без числа")
-            hints.append("Сделайте KPI измеримым числом: порог и выборка.")
+            flags.append("результат без числа")
+            hints.append("Добавьте число в результат: порог и на скольких примерах проверяем.")
         if not t.constraints.strip():
             flags.append("нет ограничений")
-            hints.append("Укажите интеграции, срок или требования к данным.")
-        if not t.expected_result.strip():
-            flags.append("нет условий пилота")
-            hints.append("Зафиксируйте срок, бюджет и артефакт на выходе.")
+            hints.append("Укажите интеграции, требования к данным или что нельзя менять.")
+        if not t.expected_result.strip() and not t.budget:
+            flags.append("нет срока и бюджета")
+            hints.append("Зафиксируйте срок, цену и что получите на выходе.")
         else:
             deadline = tx.parse_deadline(t.expected_result)
             m = re.match(r"(\d+) (день|дня|дней)", deadline)
             heavy = tx.stems(t.constraints) & {"интег", "crm", "битри", "1с", "erp"}
             if m and int(m.group(1)) <= 2 and heavy:
                 flags.append("сжатые сроки для интеграции")
-                hints.append("Интеграция за 1–2 дня маловероятна: увеличьте срок или сузьте пилот.")
+                hints.append("Интеграция за 1–2 дня маловероятна: увеличьте срок или сузьте задачу.")
         if not t.industry.strip():
-            hints.append("Укажите отрасль — по ней ищем похожие подтверждённые пилоты.")
+            hints.append("Укажите отрасль — по ней ищем исполнителей с похожим опытом.")
 
-        unrealistic = "не задан KPI" in flags or ("не описана боль" in flags and "нет ограничений" in flags)
+        unrealistic = "не задан измеримый результат" in flags or ("не описана проблема" in flags and "нет ограничений" in flags)
         if unrealistic:
-            hints.append("Вердикт: ТЗ пока нереалистично для публикации.")
-        quality = max(0, 100 - 18 * len(flags) - (8 if not tx.has_number(t.pain) else 0))
-        return {"aiFlags": flags, "unrealistic": unrealistic, "hints": hints, "qualityScore": quality}
+            hints.append("Вердикт: ТЗ пока нельзя публиковать — не хватает ключевых деталей.")
+        parts = task_scores(t)
+        return {"aiFlags": flags, "unrealistic": unrealistic, "hints": hints, "qualityScore": parts["quality"], "scores": parts}
 
     async def extract_task(self, raw: str, filename: str) -> dict:
         lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
@@ -142,7 +201,7 @@ class MockAi:
             return {
                 "coveragePercent": 0,
                 "strengths": [],
-                "gaps": ["Нужен текст демо: метрики, что сделано, на каких данных. Ссылку AI не открывает."],
+                "gaps": ["Нужно описание результата: что сделано, на каких данных, какие цифры. Ссылку AI не открывает."],
                 "summary": "Недостаточно данных для разбора демо.",
             }
         target_words = {w[:5]: w for w in tx.words(f"{kpi} {t.pain} {t.expected_result}") if len(w) >= 4}
@@ -157,12 +216,12 @@ class MockAi:
         coverage = round(min(100.0, ratio * 75 + (25 if numbers_hit else 0)))
         gaps = [f"Не раскрыто: {w}" for w in missing[:5]]
         if not numbers_hit:
-            gaps.insert(0, "Нет цифр, которыми проверяется KPI.")
+            gaps.insert(0, "Нет цифр, которыми проверяется результат.")
         return {
             "coveragePercent": coverage,
-            "strengths": [f"Есть по теме: {w}" for w in covered[:5]] + (["Приведены цифры по KPI."] if numbers_hit else []),
+            "strengths": [f"Есть по теме: {w}" for w in covered[:5]] + (["Приведены цифры по результату."] if numbers_hit else []),
             "gaps": gaps,
-            "summary": f"Демо закрывает боль примерно на {coverage}%.",
+            "summary": f"Демо закрывает задачу примерно на {coverage}%.",
         }
 
     async def clarifying_questions(self, t: TaskText) -> list[str]:
@@ -185,47 +244,58 @@ class MockAi:
             out = re.sub(rf"(?<![\w-]){re.escape(src)}(?![\w-])", dst, out, flags=re.IGNORECASE)
         return out
 
-    async def task_rewrite(self, t: TaskText) -> list[dict]:
+    async def task_rewrite(self, t: TaskText, fields: list[str] | None = None) -> list[dict]:
+        """Rule-based suggestions built only from the user's own text; «N» marks a number the user must fill in."""
+        wanted = set(fields or REWRITE_FIELDS)
         out: list[dict] = []
-        industry = t.industry or "вашей отрасли"
-        if not tx.has_number(t.kpi):
-            out.append({
-                "field": "kpi",
-                "suggestion": f"Доля верно обработанных кейсов ≥ 80% на 50 реальных примерах из {industry} за 7 дней",
-                "reason": "KPI должен содержать порог, выборку и срок — иначе пилот не подтвердить.",
-            })
-        if not tx.has_number(t.pain):
+        pain = t.pain.strip().rstrip(".")
+        if "pain" in wanted and pain and not tx.has_number(pain):
             out.append({
                 "field": "pain",
-                "suggestion": f"{t.pain or 'Ручная операция'}: сейчас занимает N часов в неделю / стоит N ₽ в месяц",
-                "reason": "Измеримая боль помогает подобрать исполнителя с похожим подтверждённым эффектом.",
+                "suggestion": f"{pain}. Сейчас на это уходит N часов в неделю (или N ₽ в месяц).",
+                "reason": "Цифра показывает масштаб проблемы и помогает найти исполнителя с похожим результатом.",
             })
-        if not t.constraints.strip():
+        kpi = t.kpi.strip().rstrip(".")
+        if "kpi" in wanted and not tx.has_number(kpi):
+            base = kpi or f"Задача «{t.title.strip() or 'из ТЗ'}» решается без ручной работы"
+            out.append({
+                "field": "kpi",
+                "suggestion": f"{base} — не ниже N% на N реальных примерах, проверяем за N дней.",
+                "reason": "Порог, выборка и срок проверки — иначе результат нельзя подтвердить.",
+            })
+        cond = t.expected_result.strip().rstrip(".")
+        if "expectedResult" in wanted:
+            missing = []
+            if not re.search(r"\d+\s*(дн|день|недел|нед|месяц|мес)", cond, re.IGNORECASE):
+                missing.append("срок N недель")
+            if not re.search(r"прототип|отч[её]т|результат|решени|mvp|демо|сервис|бот|модел", cond, re.IGNORECASE):
+                missing.append("на выходе — работающее решение и отчёт о результате")
+            if missing:
+                out.append({
+                    "field": "expectedResult",
+                    "suggestion": "; ".join(([cond] if cond else []) + missing) + ".",
+                    "reason": "Срок и понятный результат на выходе снижают риск для обеих сторон.",
+                })
+        if "constraints" in wanted and not t.constraints.strip():
             out.append({
                 "field": "constraints",
-                "suggestion": "Данные хранятся в РФ; без остановки текущих систем; доступ к выгрузке за 3 месяца",
-                "reason": "Ограничения отсекают нереалистичные решения до старта.",
-            })
-        if not t.expected_result.strip():
-            out.append({
-                "field": "expectedResult",
-                "suggestion": "Пилот 2 недели, бюджет до 150 тыс. ₽, на выходе — рабочий прототип и отчёт по KPI",
-                "reason": "Срок, бюджет и артефакт снижают риск для обеих сторон.",
+                "suggestion": "Данные не покидают РФ; текущие системы работают без остановки; доступ к выгрузке за N месяцев.",
+                "reason": "Ограничения отсекают неподходящие решения до старта.",
             })
         return out
 
     async def pilot_weekly(self, t: TaskText, pilot_status: str, days_running: int, kpi: str) -> dict:
         status_text = {
             "active": "в работе",
-            "awaiting_confirm": "ждёт вашего подтверждения KPI",
+            "awaiting_confirm": "ждёт вашей проверки результата",
             "confirmed": "подтверждён",
             "failed": "не подтверждён",
         }.get(pilot_status, pilot_status)
-        ask = ["Какие промежуточные цифры по KPI есть на сегодня?", "Что блокирует работу и чем вы можете помочь?"]
+        ask = ["Какие промежуточные цифры по результату есть на сегодня?", "Что блокирует работу и чем вы можете помочь?"]
         if pilot_status == "awaiting_confirm":
-            ask = ["Проверьте KPI на своей выборке и подтвердите или отклоните результат."]
+            ask = ["Проверьте результат на своих данных и подтвердите или отклоните его."]
         return {
-            "summary": f"Пилот «{t.title}» {status_text}, идёт {days_running} дн. Целевой KPI: {kpi or 'не задан'}.",
+            "summary": f"Работа «{t.title}» {status_text}, идёт {days_running} дн. Ожидаемый результат: {kpi or 'не задан'}.",
             "askNext": ask,
         }
 
@@ -289,28 +359,24 @@ class InfronAi(MockAi):
     @staticmethod
     def _task_block(t: TaskText) -> str:
         return (
-            f"Название: {t.title}\nОтрасль: {t.industry}\nБоль: {t.pain}\nОграничения: {t.constraints}\n"
-            f"KPI: {t.kpi}\nУсловия пилота: {t.expected_result}"
+            f"Название: {t.title}\nОтрасль: {t.industry}\nПроблема: {t.pain}\nОграничения: {t.constraints}\n"
+            f"Как измерим результат: {t.kpi}\nСрок и формат: {t.expected_result}\n"
+            f"Бюджет: {f'{t.budget} ₽' if t.budget else 'не указан'}"
         )
 
     async def review_task(self, t: TaskText) -> dict:
+        """Verdict, flags and score stay with the server rules (stable for the same text).
+        The model only adds up to two advisory hints about this very task."""
         base = await super().review_task(t)
         data = await self._json(
-            "Ты проверяешь ТЗ на AI-пилот для бизнеса: полнота, измеримость KPI, реалистичность сроков и бюджета, противоречия.",
-            self._task_block(t)
-            + '\nВерни {"aiFlags": [короткие замечания], "unrealistic": bool, "hints": [советы], "qualityScore": 0-100}',
+            "Ты проверяешь ТЗ для бизнеса. Дай не больше двух коротких советов строго по тексту ниже: "
+            "что уточнить, чтобы исполнитель понял задачу. Не придумывай фактов и цифр, которых нет в тексте.",
+            self._task_block(t) + '\nВерни {"hints": ["совет", "совет"]}',
         )
-        if not isinstance(data, dict):
-            return base
-        flags = list(dict.fromkeys(base["aiFlags"] + [str(f) for f in data.get("aiFlags", [])][:6]))
-        hints = list(dict.fromkeys([str(h) for h in data.get("hints", [])][:6] + base["hints"]))
-        return {
-            "aiFlags": flags,
-            # Hard rule from the mock (no KPI → unrealistic) always wins.
-            "unrealistic": base["unrealistic"] or bool(data.get("unrealistic")),
-            "hints": hints,
-            "qualityScore": int(data.get("qualityScore", base["qualityScore"]) or 0),
-        }
+        if isinstance(data, dict) and isinstance(data.get("hints"), list):
+            extra = [str(h).strip() for h in data["hints"] if str(h).strip()][:2]
+            base["hints"] = list(dict.fromkeys(base["hints"] + extra))
+        return base
 
     async def extract_task(self, raw: str, filename: str) -> dict:
         base = await super().extract_task(raw, filename)
@@ -338,35 +404,15 @@ class InfronAi(MockAi):
             return ok, note
         return bool(data["passed"]), str(data.get("note") or note)
 
-    async def map_expertise(self, evidence: list[Evidence]) -> list[dict]:
-        base = await super().map_expertise(evidence)
-        if not evidence:
-            return base
-        names = list(CATEGORY_KEYWORDS)
-        data = await self._json(
-            "Сопоставь доказательства разработчика с категориями экспертизы. Не выдумывай доказательства.",
-            "Категории: " + ", ".join(names) + "\nДоказательства:\n"
-            + "\n".join(f"{e.id}: {e.text[:300]}" for e in evidence)
-            + '\nВерни [{"name": категория из списка, "evidenceIds": [id], "rationale": "кратко"}]',
-        )
-        if not isinstance(data, list):
-            return base
-        valid_ids = {e.id for e in evidence}
-        out = []
-        for item in data:
-            if not isinstance(item, dict) or item.get("name") not in names:
-                continue
-            ids = [i for i in item.get("evidenceIds", []) if i in valid_ids]
-            if ids:
-                out.append({"name": item["name"], "evidenceIds": ids, "rationale": str(item.get("rationale", ""))[:500]})
-        return out or base
+    # map_expertise is inherited from MockAi on purpose: the model returned different categories for the same
+    # proofs (expert/100 one time, weak/25 the next), and a key or a rating cannot rest on that.
 
     async def demo_review(self, t: TaskText, kpi: str, demo_text: str, demo_url: str | None) -> dict:
         base = await super().demo_review(t, kpi, demo_text, demo_url)
         if not demo_text.strip():
             return base
         data = await self._json(
-            "Оцени, насколько демо закрывает боль и KPI пилота. Будь строгим, опирайся на цифры.",
+            "Оцени, насколько демо закрывает проблему и ожидаемый результат. Будь строгим, опирайся на цифры. Без жаргона (не пиши KPI, пилот).",
             f"{self._task_block(t)}\nKPI пилота: {kpi}\nДемо:\n{demo_text[:8000]}"
             + '\nВерни {"coveragePercent": 0-100, "strengths": [], "gaps": [], "summary": ""}',
         )
@@ -395,26 +441,42 @@ class InfronAi(MockAi):
             return str(data["text"])
         return await super().translate(text, direction)
 
-    async def task_rewrite(self, t: TaskText) -> list[dict]:
-        data = await self._json(
-            "Предложи правки ТЗ: измеримая боль, KPI с порогом и выборкой, ограничения, условия пилота.",
-            self._task_block(t)
-            + '\nВерни {"suggestions": [{"field": "pain|constraints|kpi|expectedResult|title", "suggestion": "", "reason": ""}]}',
+    async def task_rewrite(self, t: TaskText, fields: list[str] | None = None) -> list[dict]:
+        wanted = [f for f in (fields or REWRITE_FIELDS) if f in FIELD_MEANING]
+        rules = (
+            "Ты редактор ТЗ для бизнеса. Улучши формулировку ТОЛЬКО этих полей: "
+            + "; ".join(f"{f} — {FIELD_MEANING[f]}" for f in wanted)
+            + ". Правила: 1) Пиши только про задачу из текста ниже — не придумывай другую задачу, отрасль или процесс. "
+            "2) Сохрани все факты пользователя: числа, сроки, суммы, названия систем — без изменений. "
+            "3) Не выдумывай новых чисел. Если для измеримости нужна цифра, которой у пользователя нет, поставь «N». "
+            "4) Каждое поле — про своё: не пиши в условия метрики, а в проблему — решение. "
+            "5) Если поле уже понятное и конкретное — ничего для него не предлагай. "
+            "6) Без жаргона: не используй слова KPI, пилот, MVP."
         )
+        data = await self._json(
+            rules,
+            self._task_block(t)
+            + '\nВерни {"suggestions": [{"field": "имя поля из списка", "suggestion": "новый текст поля", "reason": "зачем, одно предложение"}]}',
+        )
+        out: list[dict] = []
         if isinstance(data, dict) and isinstance(data.get("suggestions"), list):
-            out = [
-                {"field": str(x.get("field", "")), "suggestion": str(x.get("suggestion", "")), "reason": str(x.get("reason", ""))}
-                for x in data["suggestions"]
-                if isinstance(x, dict) and x.get("suggestion")
-            ]
-            if out:
-                return out[:6]
-        return await super().task_rewrite(t)
+            for x in data["suggestions"]:
+                if not isinstance(x, dict):
+                    continue
+                item = {"field": str(x.get("field", "")), "suggestion": str(x.get("suggestion", "")).strip(), "reason": str(x.get("reason", "")).strip()}
+                if item["field"] in wanted and grounded(t, item["field"], item["suggestion"]):
+                    out.append(item)
+        # Fields the model skipped or got wrong fall back to the rules.
+        covered = {i["field"] for i in out}
+        for item in await super().task_rewrite(t, wanted):
+            if item["field"] not in covered:
+                out.append(item)
+        return out[:6]
 
     async def pilot_weekly(self, t: TaskText, pilot_status: str, days_running: int, kpi: str) -> dict:
         base = await super().pilot_weekly(t, pilot_status, days_running, kpi)
         data = await self._json(
-            "Сделай короткую недельную сводку по пилоту для владельца бизнеса.",
+            "Сделай короткую недельную сводку по работе исполнителя для владельца бизнеса. Без жаргона (не пиши KPI, пилот).",
             f"{self._task_block(t)}\nСтатус: {pilot_status}\nДней в работе: {days_running}\nKPI: {kpi}"
             + '\nВерни {"summary": "", "askNext": ["что спросить у исполнителя"]}',
         )

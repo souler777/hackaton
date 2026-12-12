@@ -68,7 +68,7 @@ async def recompute(
         n_reviews = sum(1 for i in ids if i in review_points)
         n_proofs = len(ids) - n_pilots - n_reviews
         score = float(min(100, PROOF_POINTS * n_proofs + PILOT_POINTS * n_pilots + sum(review_points[i] for i in ids if i in review_points)))
-        facts = f"Доказательств: {n_proofs}, подтверждённых пилотов: {n_pilots}, проверенных проектов: {n_reviews}."
+        facts = f"Доказательств: {n_proofs}, подтверждённых работ: {n_pilots}, проверенных проектов: {n_reviews}."
         profile.categories.append(
             m.ExpertiseCategory(
                 name=item["name"],

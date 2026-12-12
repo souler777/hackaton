@@ -32,24 +32,25 @@ async def _load(session, pilot_id: str) -> tuple[m.Pilot, m.Task]:
 async def _as_owner(session, pilot_id: str, user: m.User) -> tuple[m.Pilot, m.Task]:
     pilot, task = await _load(session, pilot_id)
     if task.entrepreneur_id != user.id:
-        raise forbidden("not_task_owner", "Подтверждать и отклонять пилот может только заказчик.")
+        raise forbidden("not_task_owner", "Подтверждать и отклонять работу может только заказчик.")
     return pilot, task
 
 
 @router.post("/pilots", response_model=Pilot, status_code=201)
 async def create_pilot(body: Annotated[PilotCreate, Body(openapi_examples=EX.PILOT_CREATE)], user: Entrepreneur, session: Session):
     task = await owned_task(session, body.taskId, user)
-    swap = await session.get(m.RoleSwap, body.roleSwapId)
-    if swap is None or swap.task_id != task.id or swap.developer_id != body.developerId or swap.status != "passed":
-        raise conflict("role_swap_required", "Сначала обе стороны должны пройти рокировку.")
+    if await session.get(m.DeveloperProfile, body.developerId) is None:
+        raise not_found("developer_not_found")
+    # The role swap is gone: the sides agree in the chat. An old swap id is still accepted and kept as a link.
+    swap = await session.get(m.RoleSwap, body.roleSwapId) if body.roleSwapId else None
     if not task.is_open:
-        raise conflict("task_not_open", f"Пилот можно запустить по опубликованной задаче (сейчас {task.status}).")
+        raise conflict("task_not_open", f"Начать работу можно по опубликованной задаче (сейчас {task.status}).")
     await key_rules.ensure_not_locked_for(session, task, body.developerId)
 
     pilot = m.Pilot(
         task_id=task.id,
         developer_id=body.developerId,
-        role_swap_id=swap.id,
+        role_swap_id=swap.id if swap else None,
         kpi=(body.kpi or task.kpi or "").strip(),
         status="active",
         mentor_id=body.mentorId,
@@ -57,7 +58,8 @@ async def create_pilot(body: Annotated[PilotCreate, Body(openapi_examples=EX.PIL
     session.add(pilot)
     task.status = "in_pilot"
     await session.flush()
-    await notify_developer(session, body.developerId, "pilot_started", f"Пилот по «{task.title}» запущен. KPI: {pilot.kpi or '—'}.")
+    await notify_developer(session, body.developerId, "pilot_started", f"Заказчик выбрал вас для работы по «{task.title}». Результат: {pilot.kpi or '—'}.")
+    await chats.system_note(session, task, body.developerId, f"Работа началась. Как проверим результат: {pilot.kpi or 'не задано'}.", pilot)
     return convert.pilot(pilot)
 
 
@@ -89,7 +91,7 @@ async def submit_pilot(id: str, user: CurrentUser, session: Session):
     if pilot.developer_id != await _profile_id(session, user):
         raise forbidden("not_pilot_developer", "Отправить результат может только исполнитель пилота.")
     if pilot.status != "active":
-        raise conflict("pilot_not_active", f"Отправить можно активный пилот (сейчас {pilot.status}).")
+        raise conflict("pilot_not_active", f"Отправить можно работу в процессе (сейчас {pilot.status}).")
     pilot.status = "awaiting_confirm"
     pilot.submitted_at = clock.now()
     await session.flush()
@@ -97,8 +99,9 @@ async def submit_pilot(id: str, user: CurrentUser, session: Session):
         session,
         task.entrepreneur_id,
         "pilot_awaiting_confirm",
-        f"Исполнитель отправил результат пилота «{task.title}». Проверьте KPI и подтвердите.",
+        f"Исполнитель отправил результат по «{task.title}». Проверьте и подтвердите.",
     )
+    await chats.system_note(session, task, pilot.developer_id, "Исполнитель отправил результат. Заказчик проверяет.", pilot)
     return convert.pilot(pilot)
 
 
@@ -118,7 +121,7 @@ async def confirm_pilot(id: str, user: Entrepreneur, session: Session):
     pilot.closed_at = clock.now()
     task.status = "done"
     await session.flush()
-    await notify_developer(session, pilot.developer_id, "pilot_confirmed", f"Заказчик подтвердил KPI пилота «{task.title}».")
+    await notify_developer(session, pilot.developer_id, "pilot_confirmed", f"Заказчик подтвердил результат по «{task.title}».")
     # «Понравился пилот → в чат»: the confirm opens (or reuses) the chat with the developer.
     chat, _ = await chats.open_for_pilot(session, pilot, task, opened_by="confirm")
     return ConfirmPilotResponse(pilot=convert.pilot(pilot), key=convert.key(key) if key else None, chatId=chat.id)
@@ -128,12 +131,13 @@ async def confirm_pilot(id: str, user: Entrepreneur, session: Session):
 async def fail_pilot(id: str, user: Entrepreneur, session: Session):
     pilot, task = await _as_owner(session, id, user)
     if pilot.status not in ("active", "awaiting_confirm"):
-        raise conflict("pilot_closed", f"Пилот уже закрыт: {pilot.status}.")
+        raise conflict("pilot_closed", f"Работа уже закрыта: {pilot.status}.")
     pilot.status = "failed"
     pilot.closed_at = clock.now()
     # The pain stays open for other developers; the timer keeps running.
     task.status = "matching" if task.expires_at and task.expires_at > clock.now() else "expired"
     await key_rules.revoke_for_failed_pilot(session, pilot, task)
     await session.flush()
-    await notify_developer(session, pilot.developer_id, "pilot_failed", f"Пилот «{task.title}» не подтверждён заказчиком.")
+    await notify_developer(session, pilot.developer_id, "pilot_failed", f"Работа по «{task.title}» не подтверждена заказчиком.")
+    await chats.system_note(session, task, pilot.developer_id, "Заказчик не подтвердил результат. Задача снова открыта.", pilot)
     return convert.pilot(pilot)

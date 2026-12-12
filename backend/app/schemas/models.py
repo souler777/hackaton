@@ -5,7 +5,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal, Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from app.core.passwords import check_password
 
 UserRole = Literal["entrepreneur", "developer"]
 WorkFormat = Literal["solo", "company"]
@@ -28,12 +30,32 @@ class User(BaseModel):
     workFormat: Optional[WorkFormat]
     companyVerified: bool
     displayName: str
+    developerId: Optional[str] = Field(
+        default=None,
+        description="Id профиля разработчика (dev-…). Именно его ждут /tasks/{id}/matches, /chats, /pilots — не id пользователя.",
+    )
+    companyName: Optional[str] = None
+    phone: Optional[str] = None
 
 
 class RegisterRequest(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=6, max_length=128)
+    password: str = Field(min_length=8, max_length=128, description="Не короче 8 символов, буквы и цифры")
     displayName: str = Field(default="", max_length=200)
+
+    @field_validator("password")
+    @classmethod
+    def _strong(cls, v: str) -> str:
+        problem = check_password(v)
+        if problem:
+            raise ValueError(problem)
+        return v
+
+
+class ProfilePatch(BaseModel):
+    displayName: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    companyName: Optional[str] = Field(default=None, max_length=300)
+    phone: Optional[str] = Field(default=None, max_length=40)
 
 
 class LoginRequest(BaseModel):
@@ -85,9 +107,11 @@ class Task(BaseModel):
     constraints: str
     expectedResult: str
     kpi: str
+    budget: Optional[int] = Field(default=None, description="Цена, которую заказчик готов заплатить, ₽ (null — по договорённости)")
     status: TaskStatus
     aiFlags: list[str]
     unrealistic: bool = False
+    publishedForced: bool = Field(default=False, description="Опубликована вопреки вердикту AI")
     entrepreneurId: str
     painId: Optional[str] = None
     publishedAt: Optional[datetime] = None
@@ -106,6 +130,7 @@ class TaskWrite(BaseModel):
     constraints: Optional[str] = Field(default=None, max_length=5000)
     expectedResult: Optional[str] = Field(default=None, max_length=5000)
     kpi: Optional[str] = Field(default=None, max_length=2000)
+    budget: Optional[int] = Field(default=None, ge=0, le=1_000_000_000)
 
 
 class FreezeRequest(BaseModel):
@@ -117,6 +142,9 @@ class AiTaskReview(BaseModel):
     unrealistic: bool
     hints: list[str]
     qualityScore: Optional[int] = None
+    scores: Optional[dict[str, int]] = Field(
+        default=None, description="Части оценки 0..100: completeness, result, conditions, pain, quality (детерминированно)"
+    )
 
 
 # ---------- developers ----------
@@ -181,6 +209,11 @@ class OrderCard(BaseModel):
     matchPercent: float
     access: OrderAccess
     keyHolderId: Optional[str] = None
+    constraints: str = ""
+    kpi: str = Field(default="", description="Как измерим результат")
+    expectedResult: str = Field(default="", description="Срок и формат результата")
+    budgetRub: Optional[int] = None
+    publishedForced: bool = False
 
 
 # ---------- role swaps / pilots / keys ----------
@@ -219,7 +252,7 @@ class PilotCreate(BaseModel):
     developerId: str
     kpi: Optional[str] = Field(default=None, max_length=2000)
     mentorId: Optional[str] = None
-    roleSwapId: str
+    roleSwapId: Optional[str] = Field(default=None, description="Устарело: рокировка больше не нужна, договорённость — в чате")
 
 
 class Key(BaseModel):
@@ -313,6 +346,13 @@ class DigestResponse(BaseModel):
     items: list[DigestItem]
 
 
+class TaskRewriteRequest(BaseModel):
+    taskId: str
+    fields: Optional[list[str]] = Field(
+        default=None, description="Поля текущего шага: title, industry, pain, constraints, kpi, expectedResult"
+    )
+
+
 class TaskRewriteSuggestion(BaseModel):
     field: str
     suggestion: str
@@ -369,7 +409,13 @@ ChatSenderRole = Literal["entrepreneur", "developer", "system"]
 
 
 class ChatCreate(BaseModel):
-    pilotId: str = Field(description="Пилот, по которому заказчик открывает чат с разработчиком")
+    """Either a pilot, or a task + developer (from the matches list or the order feed)."""
+
+    pilotId: Optional[str] = Field(default=None, description="Пилот, по которому открыть чат")
+    taskId: Optional[str] = Field(default=None, description="Задача (вместе с developerId)")
+    developerId: Optional[str] = Field(
+        default=None, description="Профиль разработчика dev-… (заказчик пишет из подборки); разработчику не нужен"
+    )
 
 
 class ChatParticipant(BaseModel):
@@ -400,6 +446,8 @@ class Chat(BaseModel):
     entrepreneur: ChatParticipant
     developer: ChatParticipant
     myRole: Literal["entrepreneur", "developer"]
+    taskStatus: Optional[str] = None
+    pilotStatus: Optional[str] = None
     lastMessage: Optional[ChatMessage] = None
     unreadCount: int
     createdAt: datetime

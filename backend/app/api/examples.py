@@ -22,6 +22,14 @@ LOGIN = {
 REGISTER = {
     "entrepreneur": ex("Новый заказчик", {"email": "new.owner@example.com", "password": "secret123", "displayName": "ООО «Ромашка»"}),
     "developer": ex("Новый разработчик", {"email": "new.dev@example.com", "password": "secret123", "displayName": "Иван Петров"}),
+    "weak": ex("Слабый пароль — 422", {"email": "weak@example.com", "password": "123456", "displayName": "Тест"}),
+}
+
+PROFILE_PATCH = {
+    "entrepreneur": ex(
+        "Заказчик: название компании и телефон",
+        {"displayName": "Анна Соколова", "companyName": "ООО «Северная линия»", "phone": "+7 900 000-00-00"},
+    ),
 }
 
 MAGIC_LINK = {
@@ -125,9 +133,9 @@ ROLE_SWAP_SUBMIT = {
 }
 
 PILOT_CREATE = {
-    "after_swap": ex(
-        "После пройденной рокировки (под owner@example.com)",
-        {"taskId": "task-quality", "developerId": "dev-2", "roleSwapId": "вставьте id рокировки со статусом passed"},
+    "from_chat": ex(
+        "Начать работу с разработчиком из чата (под owner@example.com)",
+        {"taskId": "task-quality", "developerId": "dev-2"},
     ),
 }
 
@@ -152,6 +160,11 @@ DEMO_PREFLIGHT = {
     ),
 }
 
+TASK_REWRITE = {
+    "step": ex("Подсказки для шага «Результат и условия» (под demo@example.com)", {"taskId": "task-3", "fields": ["kpi", "expectedResult"]}),
+    "all": ex("Все поля", {"taskId": "task-3"}),
+}
+
 TASK_ID_ENTREPRENEUR = {"task3": ex("Черновик HR-бота (под demo@example.com)", {"taskId": "task-3"})}
 TASK_ID_DEVELOPER = {
     "quality": ex("Открытый заказ про контроль качества", {"taskId": "task-quality"}),
@@ -165,6 +178,11 @@ TRANSLATE = {
 }
 
 CHAT_CREATE = {
+    "from_matches": ex(
+        "Заказчик пишет разработчику из подборки (под owner@example.com)",
+        {"taskId": "task-quality", "developerId": "dev-2"},
+    ),
+    "from_order": ex("Разработчик откликается на заказ (под anna@example.com)", {"taskId": "task-quality"}),
     "pilot1": ex("Чат по пилоту прогноза остатков (под demo@example.com, исполнитель — Илья)", {"pilotId": "pilot-1"}),
 }
 

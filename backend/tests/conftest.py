@@ -54,7 +54,10 @@ class Api:
 
 @pytest.fixture
 def client(tmp_path):
+    from app.core.passwords import login_guard
+
     clock.reset()
+    login_guard.reset()
     settings = Settings(DATABASE_URL=f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}", SEED_DEMO=False)
     with TestClient(create_app(settings)) as c:
         yield c

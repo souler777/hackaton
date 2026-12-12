@@ -1,8 +1,8 @@
-"""Chat between the entrepreneur and the developer after (or during) a pilot.
+"""Chat between the entrepreneur and the developer about one task (replaces the role swap).
 
-A chat is opened automatically when the entrepreneur confirms the pilot's KPI — «понравился пилот → в чат» —
-or explicitly by the entrepreneur for an active pilot. One chat per (task, developer); only the two
-participants can read or write. Clients poll new messages with a cursor (`after`).
+Opened by the entrepreneur from the matches list, by the developer from an open order, or automatically
+when a pilot starts / is confirmed. One chat per (task, developer); only the two participants can read
+or write. Clients poll new messages with a cursor (`after`).
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ RATE_PER_MINUTE = 30
 async def open_for_pilot(session: AsyncSession, pilot: m.Pilot, task: m.Task, opened_by: str) -> tuple[m.Chat, bool]:
     """Returns (chat, created). Idempotent: the existing chat for this task and developer is reused."""
     if pilot.status not in OPENABLE:
-        raise conflict("pilot_not_chattable", f"Чат открывается по активному или подтверждённому пилоту (сейчас {pilot.status}).")
+        raise conflict("pilot_not_chattable", f"Чат открывается по активной или подтверждённой работе (сейчас {pilot.status}).")
     existing = (
         await session.execute(select(m.Chat).where(m.Chat.task_id == task.id, m.Chat.developer_id == pilot.developer_id))
     ).scalars().first()
@@ -47,15 +47,62 @@ async def open_for_pilot(session: AsyncSession, pilot: m.Pilot, task: m.Task, op
         return chat, False
 
     text = (
-        f"Заказчик подтвердил результат пилота «{task.title}» и открыл чат."
+        f"Заказчик подтвердил результат работы «{task.title}»."
         if opened_by == "confirm"
-        else f"Заказчик открыл чат по пилоту «{task.title}»."
+        else f"Заказчик открыл чат по работе «{task.title}»."
     )
     await add_message(session, chat, None, "system", text)
     profile = await session.get(m.DeveloperProfile, pilot.developer_id)
     if profile:
         await notify(session, profile.user_id, "chat_opened", f"{text} Можно обсудить следующие шаги.")
     return chat, True
+
+
+async def open_for_task(
+    session: AsyncSession, task: m.Task, developer_id: str, opened_by: str, first_text: str | None = None
+) -> tuple[m.Chat, bool]:
+    """Chat about a task before any pilot. opened_by: entrepreneur | developer."""
+    existing = (
+        await session.execute(select(m.Chat).where(m.Chat.task_id == task.id, m.Chat.developer_id == developer_id))
+    ).scalars().first()
+    if existing:
+        return existing, False
+    chat = m.Chat(task_id=task.id, pilot_id=None, entrepreneur_id=task.entrepreneur_id, developer_id=developer_id)
+    session.add(chat)
+    try:
+        async with session.begin_nested():
+            await session.flush()
+    except IntegrityError:
+        chat = (
+            await session.execute(select(m.Chat).where(m.Chat.task_id == task.id, m.Chat.developer_id == developer_id))
+        ).scalars().one()
+        return chat, False
+
+    profile = await session.get(m.DeveloperProfile, developer_id)
+    if opened_by == "entrepreneur":
+        text = f"Заказчик открыл чат по задаче «{task.title}»."
+        if profile:
+            await notify(session, profile.user_id, "chat_opened", f"{text} Обсудите детали и сроки.")
+    else:
+        who = profile.name if profile else "Разработчик"
+        text = f"{who} откликнулся на задачу «{task.title}»."
+        await notify(session, task.entrepreneur_id, "chat_opened", f"{text} Ответьте в чате.")
+    await add_message(session, chat, None, "system", text)
+    return chat, True
+
+
+async def system_note(session: AsyncSession, task: m.Task, developer_id: str, text: str, pilot: m.Pilot | None = None) -> None:
+    """A status line in the chat of this task and developer (opened if missing)."""
+    chat = (
+        await session.execute(select(m.Chat).where(m.Chat.task_id == task.id, m.Chat.developer_id == developer_id))
+    ).scalars().first()
+    if chat is None:
+        chat = m.Chat(task_id=task.id, entrepreneur_id=task.entrepreneur_id, developer_id=developer_id)
+        session.add(chat)
+        await session.flush()
+    if pilot is not None:
+        chat.pilot_id = pilot.id
+    await add_message(session, chat, None, "system", text)
 
 
 async def add_message(session: AsyncSession, chat: m.Chat, sender: m.User | None, role: str, text: str) -> m.ChatMessage:
@@ -188,11 +235,14 @@ async def chat_out(session: AsyncSession, chat: m.Chat, role: str, me: m.User) -
             select(m.ChatMessage).where(m.ChatMessage.chat_id == chat.id).order_by(m.ChatMessage.created_at.desc(), m.ChatMessage.id.desc()).limit(1)
         )
     ).scalars().first()
+    pilot = await session.get(m.Pilot, chat.pilot_id) if chat.pilot_id else None
     return s.Chat(
         id=chat.id,
         taskId=chat.task_id,
         taskTitle=task.title if task else "",
         pilotId=chat.pilot_id,
+        taskStatus=task.status if task else None,
+        pilotStatus=pilot.status if pilot else None,
         entrepreneur=s.ChatParticipant(id=ent.id, userId=ent.id, name=ent.display_name),
         developer=s.ChatParticipant(id=dev.id, userId=dev.user_id, name=dev.name),
         myRole=role,
