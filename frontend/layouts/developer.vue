@@ -1,38 +1,38 @@
 <template>
-  <div>
-    <header class="app-header">
-      <NuxtLink to="/developer/orders" class="app-header__brand">Код внедрения</NuxtLink>
-      <nav class="app-header__nav">
+  <div class="dev-shell">
+    <header class="dev-top">
+      <NuxtLink to="/developer" class="dev-logo"><i />КЛЮЧ</NuxtLink>
+      <nav class="dev-nav">
         <NuxtLink to="/developer/orders">Заказы</NuxtLink>
-        <NuxtLink to="/developer/categories">Мои категории</NuxtLink>
+        <NuxtLink to="/developer/categories">Компетенции</NuxtLink>
         <NuxtLink to="/developer/keys">Ключи</NuxtLink>
         <NuxtLink to="/developer/pilots">Пилоты</NuxtLink>
         <NuxtLink to="/developer/notifications">
           Уведомления
-          <span v-if="badge > 0" class="badge">{{ badge }}</span>
+          <span v-if="unread > 0" class="dev-badge">{{ unread }}</span>
         </NuxtLink>
         <NuxtLink to="/developer/profile">Профиль</NuxtLink>
       </nav>
+      <NuxtLink to="/developer/profile" class="dev-avatar">МВ</NuxtLink>
     </header>
-    <main class="app-main">
+    <main class="dev-main">
       <slot />
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
-/** Phase 0 stub badge — Phase 1B may wire real notifications */
-const badge = ref(0)
+useHead({
+  link: [
+    {
+      rel: 'stylesheet',
+      href: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap',
+    },
+  ],
+})
+
+const developer = useDeveloperStore()
+const unread = computed(() => developer.unread)
 </script>
 
-<style scoped>
-.badge {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--color-accent);
-  color: #fff;
-  font-size: 12px;
-}
-</style>
+<style src="~/assets/css/developer.css"></style>
