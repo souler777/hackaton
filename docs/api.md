@@ -19,7 +19,14 @@ Content-Type: `application/json`
 | POST | `/auth/magic-link/verify` | `{ token }` из ссылки | `{ user, accessToken, refreshToken }` |
 | POST | `/auth/refresh` | `{ refreshToken }` | `{ accessToken, refreshToken }` |
 | GET | `/auth/me` | — | `User` |
+| PATCH | `/auth/me` | `{ displayName?, companyName?, phone? }` — редактирование своего профиля, без смены роли и верификации | `User` |
 | PATCH | `/auth/me/onboarding` | `{ role, workFormat?, companyVerified? }` — тип аккаунта можно сохранить отдельно | `User` |
+
+Пароль — не короче 8 символов, с буквами и цифрами; распространённые пароли не принимаются (`422 validation_error`).
+
+После 5 неверных паролей для одного email за 15 минут вход блокируется: `429 too_many_attempts`, в `detail` — `{ message, retryAfter }` (`retryAfter` — ожидание в секундах).
+
+В `User` есть `developerId` — id профиля разработчика (`dev-…`), который ждут matches, chats и pilots, **не id пользователя**; для других ролей — `null`. Также возвращаются `companyName` и `phone`.
 
 **Регистрация по magic link.** Пользователь вводит email → `POST /auth/magic-link` → письмо со ссылкой `MAGIC_LINK_URL?token=…` (15 минут, одноразовая, работает только последняя, до 5 писем в час) → страница фронта отправляет `POST /auth/magic-link/verify {token}` → токены. Новый email создаёт аккаунт без пароля с `role: null` → экран выбора типа аккаунта: разработчик или работодатель (`PATCH /auth/me/onboarding {role}`), затем формат работы. Существующий email просто входит. Без SMTP на сервере ссылка приходит в `devLink` (тестовый режим).
 
@@ -32,15 +39,17 @@ Roadmap-поля: `title`, `industry`, `pain`, `constraints`, `expectedResult` (
 | GET | `/tasks` | свои задачи | `Task[]` |
 | POST | `/tasks` | создать draft | `Task` |
 | GET | `/tasks/{id}` | — | `Task` |
-| PATCH | `/tasks/{id}` | поля roadmap; `editCount++` | `Task` |
-| POST | `/tasks/{id}/ai-review` | Infron/мок | `{ aiFlags, unrealistic, hints[], qualityScore? }` |
+| PATCH | `/tasks/{id}` | поля roadmap и `budget`; `editCount++` | `Task` |
+| POST | `/tasks/{id}/ai-review` | детерминированные серверные правила | `{ aiFlags, unrealistic, hints[], qualityScore?, scores? }` |
 | POST | `/tasks/{id}/publish` | блок если unrealistic без `force` | `Task` |
 | POST | `/tasks/{id}/freeze` | заморозка боли `{ reason? }` | `Task` |
 | POST | `/tasks/{id}/unfreeze` | снять паузу | `Task` |
 | POST | `/tasks/upload` | `multipart` файл ТЗ → draft | `Task` |
 
-Доп. поля `Task` (бэк считает / хранит): `painId`, `publishedAt`, `expiresAt`, `editCount`, `frozen`, `frozenReason`, `lastQuestionAt`, `lastAnswerAt`.  
+Доп. поля `Task` (бэк считает / хранит): `painId`, `publishedAt`, `expiresAt`, `editCount`, `frozen`, `frozenReason`, `lastQuestionAt`, `lastAnswerAt`, `budget` (цена в ₽, `null` — по договорённости), `publishedForced` (опубликована вопреки вердикту AI с `force=true`). `TaskWrite` принимает `budget` — целое число ₽ или `null`.  
 Статусы: `draft` \| `published` \| `matching` \| `in_pilot` \| `done` \| `frozen` \| `expired`.
+
+Вердикт AI-review, `aiFlags` и `qualityScore` считаются детерминированными серверными правилами. `scores` содержит части оценки 0..100: `completeness`, `result`, `conditions`, `pain`, `quality`.
 
 Тишина: если по задаче есть открытый вопрос исполнителя и долго нет ответа — бэк ускоряет expiry (право на тишину).
 
@@ -64,9 +73,12 @@ Roadmap-поля: `title`, `industry`, `pain`, `constraints`, `expectedResult` (
 | GET | `/tasks/{id}/matches` | entrepreneur; evidence-based | `MatchItem[]` |
 | GET | `/orders` | лента developer | `OrderCard[]` |
 
-`OrderCard.access` **только на бэке**: `open` \| `exclusive-you` \| `locked-by-other`.
+`OrderCard.access` **только на бэке**: `open` \| `exclusive-you` \| `locked-by-other`.  
+Дополнительные поля `OrderCard`: `constraints`, `kpi`, `expectedResult`, `budgetRub`, `publishedForced`.
 
-## Role-swap (рокировка до пилота)
+## Role-swap (legacy)
+
+Рокировка заменена общением в чате: для запуска пилота она больше не нужна. Эндпоинты сохранены для совместимости.
 
 | Method | Path | Notes | Response |
 |--------|------|-------|----------|
@@ -74,19 +86,20 @@ Roadmap-поля: `title`, `industry`, `pain`, `constraints`, `expectedResult` (
 | GET | `/role-swaps/{id}` | — | `RoleSwap` |
 | POST | `/role-swaps/{id}/submit` | `{ asRole, answers[] }` текущий юзер | `RoleSwap` |
 
-`RoleSwap.status`: `pending` → `passed` \| `failed`.  
-`POST /pilots` без `passed` рокировки → **409** `{ code: "role_swap_required" }`.
+`RoleSwap.status`: `pending` → `passed` \| `failed`.
 
 ## Pilots
 
 | Method | Path | Notes | Response |
 |--------|------|-------|----------|
-| POST | `/pilots` | `{ taskId, developerId, kpi?, mentorId?, roleSwapId }` | `Pilot` |
+| POST | `/pilots` | `{ taskId, developerId, kpi?, mentorId?, roleSwapId? }`; `roleSwapId` — необязательный legacy-параметр | `Pilot` |
 | GET | `/pilots` | `?role=entrepreneur\|developer` | `Pilot[]` |
 | GET | `/pilots/{id}` | — | `Pilot` |
 | POST | `/pilots/{id}/submit` | → `awaiting_confirm` | `Pilot` |
 | POST | `/pilots/{id}/confirm` | entrepreneur; **выдаёт Key на 14 дней** и открывает чат | `{ pilot, key?, chatId }` |
 | POST | `/pilots/{id}/fail` | failed; ключ не выдаём / revoke если был | `Pilot` |
+
+При старте работы, отправке результата и отклонении пилота бэк добавляет системное сообщение в чат этой задачи и разработчика.
 
 При confirm: если на `(painId, industry)` уже чужой активный ключ → **409** `{ code: "pain_locked" }`.  
 Если условия ключа не выполнены — `key` может быть `null`, пилот всё равно `confirmed`.
@@ -117,26 +130,28 @@ AFK: нет `touch` ~5 дней по эксклюзивным заказам →
 | POST | `/ai/translate` | developer | `{ text, direction: tech_to_business\|business_to_tech }` | `{ text }` |
 | POST | `/ai/similar-pilots` | developer | `{ taskId }` | `{ items[] }` |
 | POST | `/ai/digest` | developer | — | `{ items[] }` |
-| POST | `/ai/task-rewrite` | entrepreneur | `{ taskId }` | `{ suggestions[] }` |
+| POST | `/ai/task-rewrite` | entrepreneur | `{ taskId, fields? }` — suggestions только для перечисленных полей | `{ suggestions[] }` |
 | POST | `/ai/pilot-weekly` | entrepreneur | `{ pilotId }` | `{ summary, askNext[] }` |
+
+В `fields` можно передать `title`, `industry`, `pain`, `constraints`, `kpi`, `expectedResult`. Предложения по переписыванию сохраняют числа и факты пользователя.
 
 На прототипе без подписки можно отдавать 402/403 `{ code: "subscription_required" }` или урезанный мок.
 
 ## Chats (заказчик ↔ разработчик)
 
-Понравился пилот → заказчик подтверждает KPI → `POST /pilots/{id}/confirm` открывает чат и возвращает `chatId`.
-Открыть чат раньше (по активному пилоту) — `POST /chats {pilotId}`. Один чат на пару «задача + разработчик», доступ только у двоих.
+Чат заменяет рокировку: стороны договариваются в нём. Понравился пилот → заказчик подтверждает KPI → `POST /pilots/{id}/confirm` открывает чат и возвращает `chatId`.
+Открыть чат можно и раньше. Один чат на пару «задача + разработчик», доступ только у двоих.
 
 | Method | Path | Кто | Notes | Response |
 |--------|------|-----|-------|----------|
-| POST | `/chats` | entrepreneur (владелец задачи) | `{ pilotId }`; повторно — тот же чат (200); провален пилот → 409 `pilot_not_chattable` | `201 Chat` |
+| POST | `/chats` | участник | `{ pilotId }` — entrepreneur; `{ taskId, developerId }` — entrepreneur пишет разработчику из подборки; `{ taskId }` — developer отвечает на открытый заказ. Новый чат → 201, существующий → 200; новый чат по неоткрытой задаче → 409 `task_not_open`; проваленный пилот → 409 `pilot_not_chattable` | `Chat` |
 | GET | `/chats` | участник | мои чаты, свежие сверху, с `lastMessage` и `unreadCount` | `Chat[]` |
 | GET | `/chats/{id}` | участник | — | `Chat` |
 | GET | `/chats/{id}/messages` | участник | `?after=<id>&limit=50&markRead=true` — опрос новых | `ChatMessage[]` (старые сверху) |
 | POST | `/chats/{id}/messages` | участник | `{ text }` 1–4000 символов; > 30 в минуту → 429 | `201 ChatMessage` |
 | POST | `/chats/{id}/read` | участник | отметить прочитанным | 204 |
 
-Первое сообщение — системное («заказчик открыл чат»). Уведомления: `chat_opened` разработчику; `chat_message` — одно на пачку непрочитанных.
+В `Chat` также возвращаются `taskStatus` и `pilotStatus`. Первое сообщение — системное. Уведомления: `chat_opened` второй стороне (разработчику или заказчику); `chat_message` — одно на пачку непрочитанных.
 Фронт опрашивает `GET /chats/{id}/messages?after=<последний id>` раз в 3–5 секунд и `GET /chats` для бейджа непрочитанных.
 
 ## Code review (проверка проектов разработчика)
@@ -150,7 +165,8 @@ AFK: нет `touch` ~5 дней по эксклюзивным заказам →
 | GET | `/developers/{id}/code-reviews` | все, без токена | готовые проверки разработчика | `CodeReview[]` |
 
 Статусы: `queued → fetching → analyzing → reviewing → done | failed`; фронт опрашивает `GET /code-reviews/{id}` и показывает `stage` и `progress`.
-Отчёт публичный. Код только читается (не запускается); без `consent: true` → `400 consent_required`; одна проверка за раз → `409 review_in_progress`.
+Отчёт публичный. Код только читается (не запускается); без `consent: true` → `400 consent_required`.
+В очереди/работе может быть до 5 проверок разработчика, из них не больше 2 ZIP-загрузок; сверх лимита → `409 review_queue_full`. Тот же GitHub-репозиторий или архив с тем же именем, если проверка уже в очереди или готова, → `409 review_duplicate`. Повторный запуск провалившейся проверки заменяет её запись.
 Модели: архитектура — Kimi, ревью файлов — DeepSeek, перепроверка находок — GLM (Infron); текст для бизнеса — GigaChat (`AI_PROVIDER=gigachat`).
 Баллы считает сервер по фактам и подтверждённым находкам, не модель. Готовый отчёт добавляет доказательство в компетенции разработчика.
 Ошибки при загрузке кода приходят в `errorCode`: `repo_not_found`, `ref_not_found`, `github_rate_limited`, `archive_too_large`, `bad_archive`, `no_source`, `interrupted`, `review_failed`.
@@ -168,6 +184,7 @@ AFK: нет `touch` ~5 дней по эксклюзивным заказам →
 ## Как это реализовано на бэке (ветка `back`)
 
 - Принудительная публикация: `POST /tasks/{id}/publish?force=true`; без `force` нереалистичное ТЗ → `400 task_unrealistic`, в `detail` — `aiFlags` и `hints`.
+- Ошибки валидации `422 validation_error`: `detail = { message, fields: [{ field, message }] }`; входные данные и внутренние детали валидатора не возвращаются.
 - `GET /keys?mine=true` — все ключи текущего разработчика вместе с историей (revoked/expired); без `mine` — все активные ключи.
 - Публичный `GET /developers/{id}` работает и без токена.
 
@@ -177,14 +194,16 @@ AFK: нет `touch` ~5 дней по эксклюзивным заказам →
 |------|------|-------|
 | 400 | `task_unrealistic` | publish без `force` |
 | 400 | `magic_link_invalid`, `magic_link_used`, `magic_link_expired` | ссылка из письма не подходит |
+| 400 | `consent_required` | нет согласия на отправку кода на AI-анализ |
 | 401 | `not_authenticated`, `invalid_token`, `invalid_credentials`, `invalid_refresh_token` | авторизация |
 | 429 | `too_many_requests` | больше 5 писем в час на один email |
+| 429 | `too_many_attempts` | 5 неверных паролей для одного email за 15 минут |
 | 502 / 503 | `email_send_failed` / `email_not_configured` | письмо не ушло / почта не настроена |
 | 403 | `role_required`, `not_task_owner`, `role_mismatch`, `not_key_holder`, `not_pilot_developer`, `not_pilot_participant`, `not_role_swap_participant`, `task_not_visible` | чужая роль / объект |
 | 404 | `task_not_found`, `pilot_not_found`, `key_not_found`, `developer_not_found`, `proof_not_found`, `role_swap_not_found`, `notification_not_found` | нет объекта |
 | 409 | `pain_locked` | чужой активный ключ на `(painId, industry)` |
-| 409 | `role_swap_required` | пилот без пройденной рокировки |
 | 409 | `email_taken`, `role_locked`, `task_locked`, `task_not_draft`, `task_not_open`, `task_not_frozen`, `task_not_freezable`, `pilot_not_active`, `pilot_not_awaiting_confirm`, `pilot_closed`, `role_swap_closed`, `key_inactive` | неверный статус |
+| 409 | `review_duplicate`, `review_queue_full` | дубликат проекта / переполнена очередь проверок |
 | 413 | `file_too_large` | upload > 2 МБ |
 | 422 | `validation_error` | тело запроса не по схеме |
 
