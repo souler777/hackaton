@@ -1,19 +1,22 @@
 <template>
-  <div class="wireframe">
-    <h1>Код внедрения</h1>
-    <p class="muted">
-      Платформа: боль → задача → исполнитель → пилот → ключ на боль.
+  <div>
+    <p class="eyebrow">Платформа «Ключ»</p>
+    <h1 class="display">Боль → задача → пилот → ключ</h1>
+    <p class="muted" style="max-width: 520px; line-height: 1.5">
+      Предприниматель формулирует KPI. Разработчик доказывает эффект. Один ключ на боль.
     </p>
-    <p>
-      <NuxtLink to="/auth/register">Регистрация</NuxtLink>
-      ·
-      <NuxtLink to="/auth/login">Вход</NuxtLink>
-    </p>
-    <p class="muted">Быстрый переход к wireframe-шапкам (Phase 0):</p>
-    <p>
-      <NuxtLink to="/entrepreneur/tasks">Кабинет предпринимателя</NuxtLink>
-      ·
-      <NuxtLink to="/developer/orders">Кабинет разработчика</NuxtLink>
-    </p>
+    <div class="row" style="margin-top: 32px">
+      <NuxtLink class="btn" to="/auth/register">Регистрация</NuxtLink>
+      <NuxtLink class="btn btn--ghost" to="/auth/login">Вход</NuxtLink>
+    </div>
   </div>
 </template>
+
+<script setup lang="ts">
+const auth = useAuthStore()
+onMounted(() => {
+  if (auth.isAuthenticated && auth.onboardingDone) {
+    navigateTo(auth.homePath)
+  }
+})
+</script>
