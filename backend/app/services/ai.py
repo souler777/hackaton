@@ -230,6 +230,22 @@ class MockAi:
         }
 
 
+    async def code_report(self, brief: dict) -> dict:
+        """Plain-language text of a code review (for everyone who opens the developer's profile)."""
+        sc = brief["scores"]
+        level = {"senior": "уровня senior", "middle": "уровня middle", "junior": "начального уровня"}[sc["level"]]
+        weak = sorted(sc["dimensions"], key=lambda d: d["score"])[:2]
+        strong = sorted(sc["dimensions"], key=lambda d: -d["score"])[:2]
+        summary = (
+            f"{brief.get('purpose') or 'Проект'} Общая оценка — {sc['overall']}/100, это работа {level}. "
+            f"Сильнее всего: {', '.join(d['title'].lower() for d in strong)}. "
+            f"Слабее всего: {', '.join(d['title'].lower() for d in weak)}."
+        )
+        recs = [f"{f['title']} ({f['file']}:{f['line']})" for f in brief["topFindings"][:3]]
+        recs += [f"Добавить: {r['item'].lower()}" for r in brief["readiness"] if not r["ok"]][: 5 - len(recs)]
+        return {"businessSummary": summary, "recommendations": recs[:5]}
+
+
 # ------------------------------------------------------------------ Infron
 
 
@@ -407,9 +423,97 @@ class InfronAi(MockAi):
         return base
 
 
+    async def code_report(self, brief: dict) -> dict:
+        base = await super().code_report(brief)
+        data = await self._json(
+            "Ты пишешь итог технического ревью проекта разработчика для заказчиков-предпринимателей. "
+            "Простым языком, без жаргона, честно: можно ли доверить автору похожую задачу. Опирайся только на факты из данных.",
+            json.dumps(brief, ensure_ascii=False)[:12000]
+            + '\nВерни {"businessSummary": "4-6 предложений для бизнеса", "recommendations": ["5 конкретных шагов для автора проекта"]}',
+        )
+        if isinstance(data, dict) and data.get("businessSummary"):
+            recs = [str(x) for x in data.get("recommendations", []) if x][:5]
+            return {"businessSummary": str(data["businessSummary"])[:2000], "recommendations": recs or base["recommendations"]}
+        return base
+
+
+# ------------------------------------------------------------------ GigaChat
+
+
+class GigaChatAi(InfronAi):
+    """Text features through GigaChat (Sber). Same prompts as Infron; only the transport differs.
+    On a GigaChat failure the call goes to Infron (if a key is set), then the mock."""
+
+    name = "gigachat"
+
+    def __init__(self) -> None:
+        super().__init__()
+        s = get_settings()
+        self.has_infron = bool(s.INFRON_API_KEY)
+        self.gc_model = s.GIGACHAT_MODEL
+        verify: Any = s.GIGACHAT_CA_BUNDLE or True
+        self.gc = httpx.AsyncClient(timeout=s.INFRON_TIMEOUT_SECONDS, verify=verify)
+        self._token: str | None = None
+        self._token_until = 0.0
+
+    async def _access_token(self) -> str:
+        import time
+        import uuid
+
+        if self._token and time.time() < self._token_until - 60:
+            return self._token
+        s = get_settings()
+        r = await self.gc.post(
+            s.GIGACHAT_OAUTH_URL,
+            headers={
+                "Authorization": f"Basic {s.GIGACHAT_AUTH_KEY}",
+                "RqUID": str(uuid.uuid4()),
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Accept": "application/json",
+            },
+            data={"scope": s.GIGACHAT_SCOPE},
+        )
+        r.raise_for_status()
+        body = r.json()
+        self._token = body["access_token"]
+        expires = body.get("expires_at", 0)
+        self._token_until = expires / 1000 if expires > 1e11 else (expires or time.time() + 1500)
+        return self._token
+
+    async def _json(self, system: str, user: str) -> Any | None:
+        s = get_settings()
+        try:
+            token = await self._access_token()
+            r = await self.gc.post(
+                f"{s.GIGACHAT_BASE_URL}/chat/completions",
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+                json={
+                    "model": self.gc_model,
+                    "temperature": 0.2,
+                    "max_tokens": 1500,
+                    "messages": [
+                        {"role": "system", "content": system + " Отвечай только валидным JSON без пояснений."},
+                        {"role": "user", "content": user},
+                    ],
+                },
+            )
+            if r.status_code == 401:
+                self._token = None
+            r.raise_for_status()
+            content = r.json()["choices"][0]["message"]["content"] or ""
+            mm = re.search(r"(\{.*\}|\[.*\])", content, re.DOTALL)
+            if mm:
+                return json.loads(mm.group(1))
+        except Exception as e:
+            log.warning("gigachat call failed: %s", e)
+        return await super()._json(system, user) if self.has_infron else None
+
+
 @lru_cache
 def get_ai() -> MockAi:
     s = get_settings()
-    if s.AI_PROVIDER == "infron" and s.INFRON_API_KEY:
+    if s.AI_PROVIDER == "gigachat" and s.GIGACHAT_AUTH_KEY:
+        return GigaChatAi()
+    if s.AI_PROVIDER in ("infron", "gigachat") and s.INFRON_API_KEY:
         return InfronAi()
     return MockAi()

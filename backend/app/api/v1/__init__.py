@@ -1,10 +1,11 @@
 from fastapi import APIRouter
 
-from app.api.v1 import ai, auth, developers, keys, matching, notifications, pilots, role_swaps, tasks
+from app.api.v1 import ai, auth, code_reviews, developers, keys, matching, notifications, pilots, role_swaps, tasks
 
 router = APIRouter()
 router.include_router(auth.router, tags=["auth"])
 router.include_router(tasks.router, tags=["tasks"])
+router.include_router(code_reviews.router, tags=["code-reviews"])
 router.include_router(developers.router, tags=["developers"])
 router.include_router(matching.router, tags=["matching"])
 router.include_router(role_swaps.router, tags=["role-swaps"])

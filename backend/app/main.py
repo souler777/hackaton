@@ -31,7 +31,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
             if await seed_if_empty(app.state.sessionmaker):
                 log.info("Demo data seeded (password demo1234)")
+        from app.services.code_review.worker import ReviewQueue
+
+        app.state.review_queue = ReviewQueue(app.state.sessionmaker)
+        await app.state.review_queue.start()
         yield
+        await app.state.review_queue.stop()
         await engine.dispose()
 
     app = FastAPI(

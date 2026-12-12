@@ -100,3 +100,25 @@ def key(k: m.Key) -> s.Key:
 
 def notification(n: m.Notification) -> s.Notification:
     return s.Notification(id=n.id, type=n.type, text=n.text, read=n.read, createdAt=n.created_at)
+
+
+def code_review(r: m.CodeReview, with_report: bool = True) -> s.CodeReview:
+    return s.CodeReview(
+        id=r.id,
+        developerId=r.developer_id,
+        proofId=r.proof_id,
+        source=r.source,
+        repoUrl=r.repo_url,
+        name=r.name,
+        commit=r.commit_sha,
+        status=r.status,
+        stage=r.stage,
+        progress=r.progress,
+        errorCode=r.error_code,
+        error=r.error,
+        overallScore=r.overall_score,
+        level=r.level,
+        report=r.report if with_report else None,
+        createdAt=r.created_at,
+        finishedAt=r.finished_at,
+    )

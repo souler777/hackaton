@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     MAGIC_LINK_TTL_MINUTES: int = 15
     MAGIC_LINK_PER_HOUR: int = 5
     # Without SMTP the link is returned in the response as devLink (testing only).
-    MAGIC_LINK_DEV_RETURN: bool = True
+    MAGIC_LINK_DEV_RETURN: bool = False
     SMTP_HOST: str = ""
     SMTP_PORT: int = 465
     SMTP_USER: str = ""
@@ -34,11 +34,35 @@ class Settings(BaseSettings):
     SMTP_FROM: str = ""
     SMTP_SSL: bool = True  # True: implicit TLS (465); False: STARTTLS (587)
 
-    AI_PROVIDER: Literal["mock", "infron"] = "mock"
+    AI_PROVIDER: Literal["mock", "infron", "gigachat"] = "mock"
     INFRON_API_KEY: str = ""
     INFRON_BASE_URL: str = "https://api.infron.ai/v1"
     INFRON_MODEL: str = "deepseek/deepseek-v4.1-flash-1017:free"
     INFRON_TIMEOUT_SECONDS: float = 40.0
+
+    # GigaChat — text features (AI_PROVIDER=gigachat). Code review always uses Infron.
+    GIGACHAT_AUTH_KEY: str = ""  # Authorization key (Base64 client_id:secret) from developers.sber.ru
+    GIGACHAT_SCOPE: str = "GIGACHAT_API_PERS"
+    GIGACHAT_MODEL: str = "GigaChat"
+    GIGACHAT_OAUTH_URL: str = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
+    GIGACHAT_BASE_URL: str = "https://gigachat.devices.sberbank.ru/api/v1"
+    GIGACHAT_CA_BUNDLE: str = ""  # path to the Russian Trusted Root CA (Минцифры) PEM
+
+    # Code review of developer projects (GitHub or ZIP)
+    CODE_REVIEW_ENABLED: bool = True
+    CODE_REVIEW_MODEL_OVERVIEW: str = "moonshotai/kimi-k3.1-pro:free"
+    CODE_REVIEW_MODEL_FILES: str = "deepseek/deepseek-v4.1-flash-1017:free"
+    CODE_REVIEW_MODEL_VERIFY: str = "z-ai/glm-5.3:free"
+    CODE_REVIEW_MODEL_FALLBACK: str = "qwen/qwen3.8-27b:free"
+    CODE_REVIEW_TIMEOUT_SECONDS: float = 180.0
+    CODE_REVIEW_MAX_ARCHIVE_MB: int = 50
+    CODE_REVIEW_MAX_FILES: int = 5000
+    CODE_REVIEW_MAX_FILE_KB: int = 400
+    CODE_REVIEW_OVERVIEW_CHARS: int = 400_000  # ~100k tokens of key files for the architecture pass
+    CODE_REVIEW_CHUNK_CHARS: int = 60_000
+    CODE_REVIEW_MAX_CHUNKS: int = 8
+    GITHUB_TOKEN: str = ""  # optional: raises GitHub API limits, needed for private repos
+    OSV_ENABLED: bool = True  # vulnerable dependency lookup in api.osv.dev
 
     # Product rules (docs/domain.md, docs/integration.md)
     KEY_TTL_DAYS: int = 14

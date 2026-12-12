@@ -188,6 +188,31 @@ class Key(Base):
         return not self.revoked and self.expires_at > clock.now()
 
 
+class CodeReview(Base):
+    """AI + static review of a developer's project (GitHub repo or ZIP). The report is public."""
+
+    __tablename__ = "code_reviews"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("cr"))
+    developer_id: Mapped[str] = mapped_column(ForeignKey("developer_profiles.id", ondelete="CASCADE"), index=True)
+    proof_id: Mapped[str | None] = mapped_column(ForeignKey("proofs.id", ondelete="SET NULL"))
+    source: Mapped[str] = mapped_column(String(10))  # github | upload
+    repo_url: Mapped[str | None] = mapped_column(String(500))
+    name: Mapped[str] = mapped_column(String(300), default="")
+    commit_sha: Mapped[str | None] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(20), default="queued", index=True)
+    stage: Mapped[str] = mapped_column(String(200), default="В очереди")
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    error_code: Mapped[str | None] = mapped_column(String(60))
+    error: Mapped[str | None] = mapped_column(Text)
+    overall_score: Mapped[int | None] = mapped_column(Integer)
+    level: Mapped[str | None] = mapped_column(String(20))
+    report: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
 class MagicLink(Base):
     """One-time sign-in link. Only the SHA-256 of the token is stored."""
 
@@ -224,6 +249,7 @@ __all__ = [
     "RoleSwap",
     "Pilot",
     "Key",
+    "CodeReview",
     "MagicLink",
     "Notification",
 ]

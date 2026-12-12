@@ -325,3 +325,38 @@ class TaskRewriteResponse(BaseModel):
 class PilotWeeklyResponse(BaseModel):
     summary: str
     askNext: list[str]
+
+
+# ---------- code review ----------
+
+CodeReviewStatus = Literal["queued", "fetching", "analyzing", "reviewing", "done", "failed"]
+
+
+class CodeReviewCreate(BaseModel):
+    githubUrl: str = Field(max_length=500, description="https://github.com/owner/repo (можно /tree/ветка)")
+    proofId: Optional[str] = Field(default=None, description="Доказательство, к которому привязать отчёт")
+    consent: bool = Field(description="Согласие отправить код на AI-анализ во внешние модели")
+
+
+class CodeReview(BaseModel):
+    id: str
+    developerId: str
+    proofId: Optional[str] = None
+    source: Literal["github", "upload"]
+    repoUrl: Optional[str] = None
+    name: str
+    commit: Optional[str] = None
+    status: CodeReviewStatus
+    stage: str
+    progress: int
+    errorCode: Optional[str] = None
+    error: Optional[str] = None
+    overallScore: Optional[int] = None
+    level: Optional[Literal["junior", "middle", "senior"]] = None
+    report: Optional[dict] = Field(
+        default=None,
+        description="Полный отчёт: passport, summary, scores, strengths, findings, security, hotspots, metrics, "
+        "techDebtHours, productionReadiness, authenticity, platform, recommendations, models",
+    )
+    createdAt: datetime
+    finishedAt: Optional[datetime] = None

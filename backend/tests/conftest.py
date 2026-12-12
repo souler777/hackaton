@@ -2,6 +2,11 @@ import os
 
 os.environ["AI_PROVIDER"] = "mock"
 os.environ["SEED_DEMO"] = "false"
+# Never touch real services from tests, whatever backend/.env says.
+for _var in ("INFRON_API_KEY", "GIGACHAT_AUTH_KEY", "SMTP_HOST", "GITHUB_TOKEN"):
+    os.environ[_var] = ""
+os.environ["MAGIC_LINK_DEV_RETURN"] = "true"
+os.environ["OSV_ENABLED"] = "false"
 # Tests move the clock by days; keep access tokens valid across the shifts.
 os.environ["JWT_ACCESS_TTL_MINUTES"] = str(60 * 24 * 365)
 
