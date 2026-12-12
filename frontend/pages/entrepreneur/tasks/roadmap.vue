@@ -1,25 +1,21 @@
 <script setup lang="ts">
-import { aiHintsByStep, type RoadmapStep } from '~/mocks/ai'
+import { roadmapSteps, type RoadmapStep } from '~/mocks/ai'
+import RoadmapStepper from '~/components/domain/task/RoadmapStepper.vue'
 import AiHintPanel from '~/components/domain/task/AiHintPanel.vue'
 
 definePageMeta({ layout: 'entrepreneur' })
 
 const route = useRoute()
+const router = useRouter()
 const tasks = useTasksStore()
 
-const steps: { key: RoadmapStep; label: string; field: keyof typeof form }[] = [
-  { key: 'problem', label: 'Проблема', field: 'title' },
-  { key: 'pains', label: 'Боли', field: 'pain' },
-  { key: 'constraints', label: 'Ограничения', field: 'constraints' },
-  { key: 'result', label: 'Результат', field: 'expectedResult' },
-  { key: 'kpi', label: 'KPI', field: 'kpi' },
-]
-
 const stepIndex = ref(0)
+const maxReached = ref(0)
 const publishError = ref('')
 
 const taskId = computed(() => String(route.query.id || tasks.draftId || ''))
 const task = computed(() => tasks.byId(taskId.value))
+const current = computed(() => roadmapSteps[stepIndex.value])
 
 const form = reactive({
   title: '',
@@ -29,6 +25,28 @@ const form = reactive({
   expectedResult: '',
   kpi: '',
 })
+
+const fieldValue = computed({
+  get() {
+    const key = current.value.key
+    if (key === 'problem') return form.title
+    if (key === 'pains') return form.pain
+    if (key === 'constraints') return form.constraints
+    if (key === 'kpi') return form.kpi
+    return form.expectedResult
+  },
+  set(v: string) {
+    const key = current.value.key
+    if (key === 'problem') form.title = v
+    else if (key === 'pains') form.pain = v
+    else if (key === 'constraints') form.constraints = v
+    else if (key === 'kpi') form.kpi = v
+    else form.expectedResult = v
+  },
+})
+
+const charCount = computed(() => fieldValue.value.length)
+const enoughDetails = computed(() => charCount.value >= 40)
 
 watch(
   task,
@@ -44,14 +62,30 @@ watch(
   { immediate: true },
 )
 
-const current = computed(() => steps[stepIndex.value])
-const hints = computed(() => aiHintsByStep[current.value.key])
+watch(
+  () => route.query.step,
+  (s) => {
+    const n = Number(s)
+    if (!Number.isFinite(n)) return
+    const idx = Math.min(Math.max(n - 1, 0), roadmapSteps.length - 1)
+    if (idx <= maxReached.value) stepIndex.value = idx
+  },
+  { immediate: true },
+)
+
+function syncStepQuery() {
+  router.replace({
+    query: { ...route.query, id: taskId.value, step: String(stepIndex.value + 1) },
+  })
+}
 
 onMounted(() => {
   if (!taskId.value) {
     const created = tasks.createDraft()
-    navigateTo(`/entrepreneur/tasks/roadmap?id=${created.id}`, { replace: true })
+    navigateTo(`/entrepreneur/tasks/roadmap?id=${created.id}&step=1`, { replace: true })
+    return
   }
+  syncStepQuery()
 })
 
 function saveStep() {
@@ -60,14 +94,28 @@ function saveStep() {
   tasks.runAiReview(taskId.value)
 }
 
+function goTo(index: number) {
+  saveStep()
+  stepIndex.value = index
+  maxReached.value = Math.max(maxReached.value, index)
+  syncStepQuery()
+}
+
 function next() {
   saveStep()
-  if (stepIndex.value < steps.length - 1) stepIndex.value += 1
+  if (stepIndex.value < roadmapSteps.length - 1) {
+    goTo(stepIndex.value + 1)
+    return
+  }
+  publish(false)
 }
 
 function prev() {
-  saveStep()
-  if (stepIndex.value > 0) stepIndex.value -= 1
+  if (stepIndex.value === 0) {
+    navigateTo('/entrepreneur/tasks/new')
+    return
+  }
+  goTo(stepIndex.value - 1)
 }
 
 function publish(force = false) {
@@ -83,66 +131,183 @@ function publish(force = false) {
 </script>
 
 <template>
-  <div v-if="task">
-    <p class="eyebrow">Roadmap ТЗ · шаг {{ stepIndex + 1 }} / {{ steps.length }}</p>
-    <h1 class="display">{{ current.label }}</h1>
+  <div v-if="task" class="ctor">
+    <p class="eyebrow">Конструктор ТЗ / AI</p>
+    <h1 class="display">Сформулируем<br />точную задачу.</h1>
 
-    <div class="roadmap-layout">
-      <div class="panel stack">
-        <div v-if="current.key === 'problem'" class="stack">
+    <RoadmapStepper
+      :steps="roadmapSteps"
+      :current-index="stepIndex"
+      @select="goTo"
+    />
+
+    <div class="ctor__grid">
+      <section class="ctor__card">
+        <p class="ctor__step">
+          {{ String(stepIndex + 1).padStart(2, '0') }} / {{ String(roadmapSteps.length).padStart(2, '0') }}
+        </p>
+        <h2 class="ctor__q">{{ current.question }}</h2>
+        <p class="ctor__sub">{{ current.subtitle }}</p>
+
+        <div v-if="current.key === 'problem'" class="ctor__fields">
           <div class="field">
             <label>Название задачи</label>
-            <input v-model="form.title" placeholder="Авторазбор претензий" />
+            <input v-model="form.title" maxlength="1000" placeholder="Авторазбор претензий" />
           </div>
           <div class="field">
             <label>Отрасль</label>
-            <input v-model="form.industry" placeholder="ритейл" />
+            <input v-model="form.industry" maxlength="200" placeholder="ритейл" />
           </div>
         </div>
-        <div v-else-if="current.key === 'pains'" class="field">
-          <label>Боль</label>
-          <textarea v-model="form.pain" placeholder="Что болит прямо сейчас?" />
-        </div>
-        <div v-else-if="current.key === 'constraints'" class="field">
-          <label>Ограничения</label>
-          <textarea v-model="form.constraints" placeholder="Срок, бюджет, доступы…" />
-        </div>
-        <div v-else-if="current.key === 'result'" class="field">
-          <label>Ожидаемый результат</label>
-          <textarea v-model="form.expectedResult" placeholder="Артефакт пилота" />
-        </div>
-        <div v-else class="field">
-          <label>KPI успеха</label>
-          <textarea v-model="form.kpi" placeholder="accuracy ≥ 80% на 50 кейсах" />
-        </div>
-
-        <div class="row" style="justify-content: space-between">
-          <button class="btn btn--ghost" type="button" :disabled="stepIndex === 0" @click="prev">
-            ← Назад
-          </button>
-          <button
-            v-if="stepIndex < steps.length - 1"
-            class="btn"
-            type="button"
-            @click="next"
-          >
-            Далее →
-          </button>
-          <div v-else class="row">
-            <button class="btn btn--ghost" type="button" @click="publish(true)">
-              Опубликовать всё равно
-            </button>
-            <button class="btn" type="button" @click="publish(false)">Опубликовать →</button>
+        <div v-else class="ctor__answer">
+          <textarea
+            v-model="fieldValue"
+            maxlength="1000"
+            :placeholder="current.placeholder"
+          />
+          <div class="ctor__meta">
+            <span>{{ charCount }} / 1000</span>
+            <span class="ctor__enough" :class="{ 'ctor__enough--on': enoughDetails }">
+              {{ enoughDetails ? 'Достаточно деталей' : 'Добавьте деталей' }}
+            </span>
           </div>
         </div>
-        <p v-if="publishError" class="badge badge--warn">{{ publishError }}</p>
-      </div>
+      </section>
 
       <AiHintPanel
-        :hints="hints"
-        :unrealistic="task.unrealistic"
-        :title="task.aiFlags.length ? `AI · ${task.aiFlags.join(', ')}` : 'AI-помощник'"
+        :title="current.aiTitle"
+        :body="current.aiBody"
+        :tags="current.tags"
+        :hints="task.aiFlags"
+        :unrealistic="task.unrealistic && stepIndex === roadmapSteps.length - 1"
       />
     </div>
+
+    <div class="ctor__actions">
+      <button class="ctor__back" type="button" @click="prev">← Назад</button>
+      <div class="row">
+        <button
+          v-if="stepIndex === roadmapSteps.length - 1"
+          class="btn btn--ghost"
+          type="button"
+          @click="publish(true)"
+        >
+          Опубликовать всё равно
+        </button>
+        <button class="btn" type="button" @click="next">
+          {{ stepIndex === roadmapSteps.length - 1 ? 'Опубликовать' : 'Следующий шаг' }}
+          <img src="~/assets/brand/arrow.svg" alt="" width="18" height="18" />
+        </button>
+      </div>
+    </div>
+    <p v-if="publishError" class="badge badge--warn" style="margin-top: 16px">{{ publishError }}</p>
   </div>
 </template>
+
+<style scoped>
+.ctor__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 295px;
+  gap: 12px;
+  margin-top: 30px;
+  align-items: start;
+}
+
+.ctor__card {
+  background: #f5f5f2;
+  color: #111;
+  min-height: 430px;
+  padding: 32px 35px 28px;
+}
+
+.ctor__step {
+  margin: 0 0 28px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ctor__q {
+  margin: 0 0 10px;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+.ctor__sub {
+  margin: 0 0 24px;
+  color: #666;
+  font-size: 12px;
+}
+
+.ctor__fields .field label {
+  color: #666;
+}
+
+.ctor__fields input {
+  background: #e8e8e4;
+  border-color: #ccc;
+  color: #111;
+}
+
+.ctor__answer textarea {
+  width: 100%;
+  min-height: 164px;
+  padding: 17px 19px;
+  border: 1px solid #ccc;
+  border-radius: 0;
+  background: #e8e8e4;
+  color: #111;
+  font-size: 16px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.ctor__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  color: #666;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.ctor__enough {
+  padding: 6px 14px;
+  border: 1px solid #999;
+  border-radius: 99px;
+  color: #666;
+}
+
+.ctor__enough--on {
+  border-color: #91a969;
+  color: #476314;
+}
+
+.ctor__actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 28px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ctor__back {
+  border: 0;
+  background: transparent;
+  color: #f5f5f2;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .ctor__grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
