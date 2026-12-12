@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сплав — вход по ссылке (тест)</title>
+<style>
+  :root { --bg:#0c0c0c; --card:#161616; --fg:#f5f5f2; --muted:#92928f; --line:#333; --ok:#c8ff3d; --err:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--fg);
+         font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding:16px; }
+  main { width:100%; max-width:440px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:28px; }
+  h1 { margin:0 0 4px; font-size:22px; } p { margin:8px 0; } .muted { color:var(--muted); font-size:14px; }
+  label { display:block; margin:16px 0 6px; font-size:13px; color:var(--muted); }
+  input { width:100%; padding:12px; border-radius:8px; border:1px solid var(--line); background:#0f0f0f; color:var(--fg); font-size:16px; }
+  button { width:100%; margin-top:12px; padding:12px; border:0; border-radius:8px; background:var(--fg); color:#111; font-weight:700; font-size:15px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .row button { margin-top:0; }
+  .msg { margin-top:16px; padding:10px 12px; border-radius:8px; font-size:14px; border:1px solid var(--line); }
+  .ok { border-color:var(--ok); } .err { border-color:var(--err); color:var(--err); }
+  .hidden { display:none; } code { font-size:12px; word-break:break-all; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Сплав</h1>
+  <p class="muted">Тестовая страница регистрации по ссылке из письма. Позже её заменит страница фронта.</p>
+
+  <section id="ask">
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+    <button id="send">Получить ссылку на почту</button>
+  </section>
+
+  <section id="role" class="hidden">
+    <p id="hello"></p>
+    <p class="muted">Кто вы на платформе?</p>
+    <div class="row">
+      <button data-role="developer">Разработчик</button>
+      <button data-role="entrepreneur" class="ghost">Работодатель</button>
+    </div>
+  </section>
+
+  <div id="msg" class="msg hidden"></div>
+</main>
+<script>
+  const api = 'api/v1';
+  const $ = (id) => document.getElementById(id);
+  let accessToken = null;
+
+  function show(text, kind) {
+    const m = $('msg');
+    m.className = 'msg ' + (kind || '');
+    m.innerHTML = text;
+  }
+
+  async function call(method, path, body) {
+    const res = await fetch(api + path, {
+      method,
+      headers: Object.assign({ 'Content-Type': 'application/json' }, accessToken ? { Authorization: 'Bearer ' + accessToken } : {}),
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.detail && typeof data.detail === 'string' ? data.detail : data.code) || res.status);
+    return data;
+  }
+
+  $('send').onclick = async () => {
+    const email = $('email').value.trim();
+    if (!email) return show('Введите email', 'err');
+    $('send').disabled = true;
+    try {
+      const r = await call('POST', '/auth/magic-link', { email });
+      show(r.devLink
+        ? 'Почта не настроена — тестовая ссылка: <a href="' + r.devLink + '">открыть</a>'
+        : 'Письмо отправлено на <b>' + email.replace(/</g, '&lt;') + '</b>. Ссылка действует ' + r.expiresInMinutes + ' минут.', 'ok');
+    } catch (e) { show(e.message, 'err'); }
+    $('send').disabled = false;
+  };
+
+  document.querySelectorAll('[data-role]').forEach((b) => {
+    b.onclick = async () => {
+      try {
+        const u = await call('PATCH', '/auth/me/onboarding', { role: b.dataset.role });
+        $('role').classList.add('hidden');
+        show('Готово! Тип аккаунта: <b>' + (u.role === 'developer' ? 'разработчик' : 'работодатель') + '</b>. Дальше фронт покажет выбор формата работы.', 'ok');
+      } catch (e) { show(e.message, 'err'); }
+    };
+  });
+
+  (async () => {
+    const token = new URLSearchParams(location.search).get('token');
+    if (!token) return;
+    history.replaceState(null, '', location.pathname);
+    $('ask').classList.add('hidden');
+    show('Проверяем ссылку…');
+    try {
+      const r = await call('POST', '/auth/magic-link/verify', { token });
+      accessToken = r.accessToken;
+      if (r.user.role) {
+        show('Вы вошли как <b>' + r.user.email + '</b>. Тип аккаунта: <b>' + (r.user.role === 'developer' ? 'разработчик' : 'работодатель') + '</b>.', 'ok');
+      } else {
+        $('msg').classList.add('hidden');
+        $('hello').textContent = 'Почта ' + r.user.email + ' подтверждена.';
+        $('role').classList.remove('hidden');
+      }
+    } catch (e) {
+      $('ask').classList.remove('hidden');
+      show(e.message, 'err');
+    }
+  })();
+</script>
+</body>
+</html>

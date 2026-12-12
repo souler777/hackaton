@@ -100,3 +100,8 @@ def test_smtp_failure_is_reported(api, monkeypatch):
     monkeypatch.setattr(mailer, "send", broken)
     r = api.post("/auth/magic-link", json={"email": "fail@example.com"})
     assert r.status_code == 502 and r.json()["code"] == "email_send_failed"
+
+
+def test_test_landing_page_is_served(client):
+    r = client.get("/magic")
+    assert r.status_code == 200 and "magic-link/verify" in r.text
