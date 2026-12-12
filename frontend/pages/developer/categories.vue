@@ -1,13 +1,13 @@
 <script setup lang="ts">
+import ExpertiseBoard from '~/components/domain/expertise/ExpertiseBoard.vue'
+
 definePageMeta({ layout: 'developer' })
+const store = useDeveloperStore()
 </script>
 
 <template>
-  <div class="wireframe">
-    <h1>Мои категории</h1>
-    <p class="muted">
-      По категории: score, AI-вердикт (опытный / частичный / слаб), evidence.
-      [Dev] Phase 1B.
-    </p>
+  <div>
+    <h1 class="dev-h1">Профиль экспертизы</h1>
+    <ExpertiseBoard :items="store.categories" editable />
   </div>
 </template>
