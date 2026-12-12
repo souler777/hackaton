@@ -1,5 +1,8 @@
 # Домен и сценарии
 
+Бренд продукта: **Синтез**.  
+Обзор функционала простым языком: [product.md](./product.md).
+
 ## Роли
 
 | Роль API | UI |
@@ -15,11 +18,19 @@
 `id`, `email`, `role`, `workFormat`, `companyVerified`, `displayName`
 
 ### Task (задача / ТЗ)
-`id`, `title`, `industry`, `pain`, `constraints`, `expectedResult`, `kpi`, `status`, `aiFlags[]`, `unrealistic?`, `entrepreneurId`
+`id`, `title`, `industry`, `pain`, `constraints`, `expectedResult`, `kpi`, `status`, `aiFlags[]`, `unrealistic?`, `entrepreneurId`, `painId?`
 
-**status:** `draft` → `published` → `matching` → `in_pilot` → `done`
+Дополнительно для «живых заявок» (логика продукта / бэка):
 
-Roadmap создания: проблема → боли → ограничения → результат → **KPI**.  
+- `publishedAt` / `expiresAt` — таймер смысла  
+- `editCount` — для заморозки при бесконечных правках  
+- `frozen?` / `frozenReason?`  
+- `lastQuestionAt` / `lastAnswerAt` — право на тишину  
+
+**status:** `draft` → `published` → `matching` → `in_pilot` → `done`  
+(+ опционально `frozen` / `expired` как терминальные/пауза)
+
+**Roadmap создания:** проблема → боли → ограничения → **KPI** → **условия**.  
 На шагах AI возвращает подсказки; может выставить `unrealistic: true`.
 
 ### DeveloperProfile
@@ -39,25 +50,47 @@ Roadmap создания: проблема → боли → ограничени
 - `exclusive-you` — у тебя ключ на эту боль
 - `locked-by-other` — ключ у другого
 
+### RoleSwap (рокировка перед пилотом)
+Мини-сессия до старта Pilot:
+
+- предприниматель отвечает «как исполнитель»;
+- разработчик отвечает «как владелец бизнеса»;
+- статус: `pending` → `passed` | `failed`.
+
+Без `passed` пилот не стартует.
+
 ### Pilot
 `id`, `taskId`, `developerId`, `kpi`, `status`, `mentorId?`
 
 **status:** `active` → `awaiting_confirm` → `confirmed` | `failed`
 
 ### Key (киллерфича)
-`id`, `painId`, `painLabel`, `industry`, `holderDeveloperId`, `grantedAt`, `expiresAt`, `daysLeft`, `confirmedEffect`, `revoked?`
+`id`, `painId`, `painLabel`, `industry`, `holderDeveloperId`, `grantedAt`, `expiresAt`, `daysLeft`, `confirmedEffect`, `revoked?`, `lastOrderTouchAt?`
 
-Правило: **одна активная боль (`painId` + `industry`) = один ключ**. Срок 30 дней. Похожие заказы только держателю. Провал KPI / истечение → revoke.
+Правила:
+
+- одна активная боль (`painId` + `industry`) = один ключ;
+- срок **14 дней**;
+- нельзя купить / продать / передать;
+- ~**5 дней** без касания эксклюзивных заказов → предупреждение → revoke;
+- похожие заказы: держатель видит `exclusive-you`, остальные — `locked-by-other`;
+- провал KPI / истечение / AFK → revoke.
 
 ## Сквозной happy-path
 
-1. Entrepreneur: register → role → format → (gosuslugi) → создать Task (upload или roadmap) → publish.
-2. Backend: AI-флаги на ТЗ; matching → список DeveloperProfile.
-3. Entrepreneur: смотрит `/developers/{id}`, стартует Pilot с KPI из Task.
-4. Developer: видит заказ в ленте (`access` по ключам), ведёт Pilot → `awaiting_confirm`.
-5. Entrepreneur: `POST /pilots/{id}/confirm` → backend выдаёт Key на 30 дней.
-6. Другие разработчики по этой боли видят `locked-by-other`.
+1. Entrepreneur: register → role → format → (gosuslugi) → создать Task (upload или roadmap) → AI-вердикт → publish.
+2. Backend: AI-флаги на ТЗ; matching → список DeveloperProfile по evidence.
+3. Entrepreneur: смотрит `/developers/{id}`, инициирует связку.
+4. Обе стороны проходят **рокировку** → старт Pilot с KPI из Task.
+5. Developer: ведёт Pilot, шлёт демки → `awaiting_confirm`.
+6. Entrepreneur: confirm KPI → backend при выполнении условий выдаёт Key на **14 дней**.
+7. Другие разработчики по этой боли видят `locked-by-other`, пока ключ жив и держатель активен.
+
+## Подписка (рутина, не сила рынка)
+
+Платные ассистенты (AI) для обеих ролей — см. [product.md](./product.md).  
+Не влияют на выдачу заказов, match % и выдачу ключа.
 
 ## Что не в scope сейчас
 
-Микрообучение, полноценный escrow-шлюз, junior+mentor (позже поверх ключей).
+Микрообучение, полноценный escrow-шлюз, junior+mentor как отдельный модуль (позже поверх подтверждённых пилотов), монетизация ключа.
