@@ -1,9 +1,12 @@
 """Рокировка перед пилотом (docs/domain.md → RoleSwap): entrepreneur answers as the developer,
 developer answers as the business owner; both must pass before POST /pilots."""
 
-from fastapi import APIRouter, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Response
 from sqlalchemy import select
 
+from app.api import examples as EX
 from app import models as m
 from app.api.deps import CurrentUser, Entrepreneur, Session, owned_task
 from app.core.errors import conflict, forbidden, not_found
@@ -31,7 +34,7 @@ async def _visible_swap(session, swap_id: str, user: m.User) -> m.RoleSwap:
 
 
 @router.post("/role-swaps", response_model=RoleSwap, status_code=201)
-async def create_swap(body: RoleSwapCreate, user: Entrepreneur, session: Session, response: Response):
+async def create_swap(body: Annotated[RoleSwapCreate, Body(openapi_examples=EX.ROLE_SWAP_CREATE)], user: Entrepreneur, session: Session, response: Response):
     task = await owned_task(session, body.taskId, user)
     if not task.is_open:
         raise conflict("task_not_open", f"Рокировка возможна по опубликованной задаче (сейчас {task.status}).")
@@ -69,7 +72,7 @@ async def get_swap(id: str, user: CurrentUser, session: Session):
 
 
 @router.post("/role-swaps/{id}/submit", response_model=RoleSwap)
-async def submit_swap(id: str, body: RoleSwapSubmit, user: CurrentUser, session: Session):
+async def submit_swap(id: str, body: Annotated[RoleSwapSubmit, Body(openapi_examples=EX.ROLE_SWAP_SUBMIT)], user: CurrentUser, session: Session):
     swap = await _visible_swap(session, id, user)
     if swap.status != "pending":
         raise conflict("role_swap_closed", f"Рокировка уже завершена: {swap.status}.")

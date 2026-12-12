@@ -1,8 +1,11 @@
-from fastapi import APIRouter, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.api import examples as EX
 from app import models as m
 from app.api.deps import Developer, OptionalUser, Session, Sweeps
 from app.core import clock
@@ -29,7 +32,7 @@ async def get_me(profile: Developer, session: Session):
 
 
 @router.patch("/developers/me", response_model=DeveloperProfile)
-async def patch_me(body: DeveloperPatch, profile: Developer, session: Session):
+async def patch_me(body: Annotated[DeveloperPatch, Body(openapi_examples=EX.DEVELOPER_PATCH)], profile: Developer, session: Session):
     if body.name is not None:
         profile.name = body.name.strip()
     if body.company is not None:
@@ -44,7 +47,7 @@ async def list_proofs(profile: Developer):
 
 
 @router.post("/developers/me/proofs", response_model=Proof, status_code=201)
-async def add_proof(body: ProofWrite, profile: Developer, session: Session):
+async def add_proof(body: Annotated[ProofWrite, Body(openapi_examples=EX.PROOF)], profile: Developer, session: Session):
     proof = m.Proof(developer_id=profile.id, **body.model_dump())
     session.add(proof)
     await session.flush()

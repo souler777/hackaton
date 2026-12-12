@@ -21,6 +21,7 @@ TEST_PATH = re.compile(
     re.IGNORECASE,
 )
 PLACEHOLDER = re.compile(r"your|xxx|example|changeme|change_me|placeholder|<|\$\{|dummy|sample|\*\*\*|test|fake|todo", re.IGNORECASE)
+NOT_SECRET_NAME = re.compile(r"(url|uri|path|file|name|field|header|type|key_?id|length|len|prefix|endpoint|pattern)$", re.IGNORECASE)
 TODO = re.compile(r"\b(TODO|FIXME|HACK|XXX)\b")
 ENTRY_NAMES = {"main", "app", "index", "server", "cli", "manage", "wsgi", "asgi", "bot", "api", "routes", "router", "urls", "models", "views", "handlers", "service", "services"}
 
@@ -56,9 +57,15 @@ def find_secrets(snap: Snapshot) -> list[dict]:
                 if not m:
                     continue
                 value = m.group(0)
-                if kind == "пароль или секрет в коде":
-                    literal = re.search(r"['\"]([^'\"]{8,})['\"]", value)
-                    if not literal or PLACEHOLDER.search(literal.group(1)):
+                if kind == "пароль или секрет":
+                    literal = re.search(r"['\"]([^'\"]{8,})['\"]\s*$", value) or re.search(r"[=:]\s*['\"]([^'\"]{8,})['\"]", value)
+                    name = m.group(1) if m.groups() else ""
+                    if (
+                        not literal
+                        or PLACEHOLDER.search(literal.group(1))
+                        or NOT_SECRET_NAME.search(name)
+                        or re.search(r"://|\{|\s", literal.group(1))
+                    ):
                         continue
                     value = literal.group(1)
                 found.append({"file": path, "line": i, "kind": kind, "masked": _mask(value)})

@@ -1,10 +1,13 @@
+from typing import Annotated
+
 import io
 import re
 import zipfile
 
-from fastapi import APIRouter, File, Query, UploadFile
+from fastapi import APIRouter, Body, File, Query, UploadFile
 from sqlalchemy import select
 
+from app.api import examples as EX
 from app import models as m
 from app.api.deps import Entrepreneur, Session, Sweeps, owned_task
 from app.core.config import get_settings
@@ -26,7 +29,7 @@ async def list_tasks(user: Entrepreneur, session: Session):
 
 
 @router.post("/tasks", response_model=Task, status_code=201)
-async def create_task(body: TaskWrite, user: Entrepreneur, session: Session):
+async def create_task(body: Annotated[TaskWrite, Body(openapi_examples=EX.TASK_CREATE)], user: Entrepreneur, session: Session):
     task = m.Task(entrepreneur_id=user.id, status="draft", ai_flags=[])
     rules.apply_write(task, body.model_dump())
     session.add(task)
@@ -80,7 +83,7 @@ async def get_task(id: str, user: Entrepreneur, session: Session):
 
 
 @router.patch("/tasks/{id}", response_model=Task)
-async def patch_task(id: str, body: TaskWrite, user: Entrepreneur, session: Session):
+async def patch_task(id: str, body: Annotated[TaskWrite, Body(openapi_examples=EX.TASK_PATCH)], user: Entrepreneur, session: Session):
     task = await owned_task(session, id, user)
     data = body.model_dump(exclude_unset=True)
     rules.apply_write(task, data)
@@ -104,7 +107,7 @@ async def publish(id: str, user: Entrepreneur, session: Session, force: bool = Q
 
 
 @router.post("/tasks/{id}/freeze", response_model=Task)
-async def freeze(id: str, user: Entrepreneur, session: Session, body: FreezeRequest | None = None):
+async def freeze(id: str, user: Entrepreneur, session: Session, body: Annotated[FreezeRequest | None, Body(openapi_examples=EX.FREEZE)] = None):
     task = await owned_task(session, id, user)
     await rules.freeze(session, task, body.reason if body else None)
     await session.flush()

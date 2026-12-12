@@ -1,8 +1,11 @@
 """Code review of developer projects. Starting a review — the developer; reading reports — everyone."""
 
-from fastapi import APIRouter, File, Form, Request, UploadFile
+from typing import Annotated
+
+from fastapi import APIRouter, Body, File, Form, Request, UploadFile
 from sqlalchemy import select
 
+from app.api import examples as EX
 from app import models as m
 from app.api.deps import Developer, Session
 from app.core.config import get_settings
@@ -39,7 +42,7 @@ async def _start(request: Request, session, profile: m.DeveloperProfile, consent
 
 
 @router.post("/code-reviews", response_model=CodeReview, status_code=202)
-async def start_github_review(body: CodeReviewCreate, request: Request, profile: Developer, session: Session):
+async def start_github_review(body: Annotated[CodeReviewCreate, Body(openapi_examples=EX.CODE_REVIEW)], request: Request, profile: Developer, session: Session):
     try:
         owner, repo, _ = fetch.parse_github(body.githubUrl)
     except fetch.FetchError as e:

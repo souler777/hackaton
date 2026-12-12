@@ -13,6 +13,36 @@ from app.db.session import make_engine, make_sessionmaker
 log = logging.getLogger("app")
 
 
+SWAGGER_GUIDE = """
+Контракт: `docs/openapi.yaml`. Над каждым телом запроса есть список **Examples** — готовые примеры под демо-данные.
+
+### Как начать
+1. `POST /api/v1/auth/login` → пример из списка → **Execute** → скопируйте `accessToken`.
+2. Кнопка **Authorize** вверху → вставьте токен (без слова `Bearer`).
+
+### Демо-аккаунты (пароль `demo1234`)
+| Email | Роль | Что есть |
+|---|---|---|
+| `demo@example.com` | заказчик | задачи `task-1`, `task-2`, черновик `task-3`; пилот `pilot-1` ждёт подтверждения |
+| `owner@example.com` | заказчик | открытые задачи `task-quality`, `task-downtime`; `task-claims`, `task-churn` под ключами |
+| `maxim@example.com` | разработчик `dev-1` | ключ `key-claims` → заказ `task-claims` = `exclusive-you` |
+| `anna@example.com` | разработчик `dev-2` | те же заказы видит `locked-by-other` |
+| `ilya@example.com` | разработчик `dev-3` | ключ `key-churn`, исполнитель `pilot-1` |
+
+### Файлы для загрузки — папка `backend/examples/`
+- `tz/01-razbor-zhalob.txt`, `tz/02-prognoz-sprosa.md`, `tz/03-sverka-nakladnyh.docx` → `POST /tasks/upload`, затем `POST /tasks/{id}/publish`
+- `tz/04-hr-bot-plohoe-tz.txt` → загрузится, но publish вернёт `400 task_unrealistic`
+- `projects/shop-bot.zip` → `POST /code-reviews/upload` (consent = true): проект с заложенными ошибками
+
+### Сценарии
+- **Регистрация:** `POST /auth/magic-link` со своей почтой → код из письма в `POST /auth/magic-link/verify` → Authorize → `PATCH /auth/me/onboarding` (тип аккаунта).
+- **Задача:** под `demo@` → `POST /tasks` (пример «Хорошее ТЗ») → `POST /tasks/{id}/publish` → `GET /tasks/{id}/matches`.
+- **Пилот → ключ:** под `owner@` → `POST /role-swaps` → обе стороны `POST /role-swaps/{id}/submit` (второй ответ — под `anna@`) → `POST /pilots` → под `anna@` `POST /pilots/{id}/submit` → под `owner@` `POST /pilots/{id}/confirm`.
+- **Быстрый ключ:** под `demo@` → `POST /pilots/pilot-1/confirm` → в ответе ключ Ильи на 14 дней.
+- **Проверка кода:** под разработчиком `POST /code-reviews` или загрузка ZIP → `GET /code-reviews/{id}` до `done` (3–5 минут).
+"""
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
@@ -42,7 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="Синтез API",
         version="1.0.0",
-        description="Контракт: docs/openapi.yaml (ветка docs). Ключ TTL 14 дней, AFK 5 дней. AI только через backend.",
+        description=SWAGGER_GUIDE,
         lifespan=lifespan,
     )
     app.add_middleware(

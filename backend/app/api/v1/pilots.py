@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Query
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Query
 from sqlalchemy import select
 
+from app.api import examples as EX
 from app import models as m
 from app.api.deps import CurrentUser, Entrepreneur, Session, Sweeps, owned_task
 from app.core import clock
@@ -33,7 +36,7 @@ async def _as_owner(session, pilot_id: str, user: m.User) -> tuple[m.Pilot, m.Ta
 
 
 @router.post("/pilots", response_model=Pilot, status_code=201)
-async def create_pilot(body: PilotCreate, user: Entrepreneur, session: Session):
+async def create_pilot(body: Annotated[PilotCreate, Body(openapi_examples=EX.PILOT_CREATE)], user: Entrepreneur, session: Session):
     task = await owned_task(session, body.taskId, user)
     swap = await session.get(m.RoleSwap, body.roleSwapId)
     if swap is None or swap.task_id != task.id or swap.developer_id != body.developerId or swap.status != "passed":

@@ -1,9 +1,12 @@
 """AI assistants (docs/api.md → «AI-ассистенты»). Routine helpers only: they never touch matching, order
 access or keys. Subscription gating is not enforced on the prototype (allowed by docs/api.md)."""
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Body
 from sqlalchemy import select
 
+from app.api import examples as EX
 from app import models as m
 from app.api.deps import Developer, Entrepreneur, Session, Sweeps, owned_task
 from app.core import clock
@@ -62,20 +65,20 @@ async def _task_for_developer(session, task_id: str, profile: m.DeveloperProfile
 
 
 @router.post("/demos/review", response_model=DemoReviewResponse)
-async def demo_review(body: DemoReviewRequest, user: Entrepreneur, session: Session):
+async def demo_review(body: Annotated[DemoReviewRequest, Body(openapi_examples=EX.DEMO_REVIEW)], user: Entrepreneur, session: Session):
     pilot, task = await _owned_pilot(session, body.pilotId, user)
     return DemoReviewResponse(**await get_ai().demo_review(TaskText.of(task), pilot.kpi, body.demoText or "", body.demoUrl))
 
 
 @router.post("/task-rewrite", response_model=TaskRewriteResponse)
-async def task_rewrite(body: TaskIdRequest, user: Entrepreneur, session: Session):
+async def task_rewrite(body: Annotated[TaskIdRequest, Body(openapi_examples=EX.TASK_ID_ENTREPRENEUR)], user: Entrepreneur, session: Session):
     task = await owned_task(session, body.taskId, user)
     items = await get_ai().task_rewrite(TaskText.of(task))
     return TaskRewriteResponse(suggestions=[TaskRewriteSuggestion(**i) for i in items])
 
 
 @router.post("/pilot-weekly", response_model=PilotWeeklyResponse)
-async def pilot_weekly(body: PilotIdRequest, user: Entrepreneur, session: Session):
+async def pilot_weekly(body: Annotated[PilotIdRequest, Body(openapi_examples=EX.PILOT_ID)], user: Entrepreneur, session: Session):
     pilot, task = await _owned_pilot(session, body.pilotId, user)
     days = max(1, (clock.now() - pilot.created_at).days)
     return PilotWeeklyResponse(**await get_ai().pilot_weekly(TaskText.of(task), pilot.status, days, pilot.kpi))
@@ -85,24 +88,24 @@ async def pilot_weekly(body: PilotIdRequest, user: Entrepreneur, session: Sessio
 
 
 @router.post("/chat/clarifying-questions", response_model=QuestionsResponse)
-async def clarifying_questions(body: TaskIdRequest, profile: Developer, session: Session):
+async def clarifying_questions(body: Annotated[TaskIdRequest, Body(openapi_examples=EX.TASK_ID_DEVELOPER)], profile: Developer, session: Session):
     task = await _task_for_developer(session, body.taskId, profile)
     return QuestionsResponse(questions=await get_ai().clarifying_questions(TaskText.of(task)))
 
 
 @router.post("/demos/preflight", response_model=DemoReviewResponse)
-async def demo_preflight(body: DemoPreflightRequest, profile: Developer, session: Session):
+async def demo_preflight(body: Annotated[DemoPreflightRequest, Body(openapi_examples=EX.DEMO_PREFLIGHT)], profile: Developer, session: Session):
     task = await _task_for_developer(session, body.taskId, profile)
     return DemoReviewResponse(**await get_ai().demo_review(TaskText.of(task), task.kpi, body.demoText, None))
 
 
 @router.post("/translate", response_model=TranslateResponse)
-async def translate(body: TranslateRequest, _: Developer):
+async def translate(body: Annotated[TranslateRequest, Body(openapi_examples=EX.TRANSLATE)], _: Developer):
     return TranslateResponse(text=await get_ai().translate(body.text, body.direction))
 
 
 @router.post("/similar-pilots", response_model=SimilarPilotsResponse)
-async def similar_pilots(body: TaskIdRequest, profile: Developer, session: Session):
+async def similar_pilots(body: Annotated[TaskIdRequest, Body(openapi_examples=EX.TASK_ID_DEVELOPER)], profile: Developer, session: Session):
     task = await _task_for_developer(session, body.taskId, profile)
     res = await session.execute(
         select(m.Pilot, m.Task)

@@ -112,7 +112,8 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern]] = [
     ("токен Telegram-бота", re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")),
     ("приватный ключ", re.compile(r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----")),
     ("JWT-токен", re.compile(r"\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b")),
-    ("пароль или секрет в коде", re.compile(r"(?i)\b(?:password|passwd|secret|api_key|apikey|token|access_token)\b\s*[=:]\s*['\"][^'\"]{8,}['\"]")),
+    # Names like DB_PASSWORD / API_TOKEN / secretKey: "_" is a word char, so the name is matched as a whole identifier.
+    ("пароль или секрет", re.compile(r"(?i)\b([\w.-]*(?:password|passwd|secret|api_?key|token)[\w]*)['\"]?\s*[=:]\s*['\"][^'\"]{8,}['\"]")),
 ]
 
 INJECTION_PATTERNS: list[re.Pattern] = [
