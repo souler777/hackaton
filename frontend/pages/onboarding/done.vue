@@ -11,7 +11,7 @@ function enter() {
 <template>
   <div>
     <p class="eyebrow">Всё готово</p>
-    <h1 class="display">Добро пожаловать в «Ключ»</h1>
+    <h1 class="display">Добро пожаловать в «Синтез»</h1>
     <p class="muted" style="max-width: 520px; line-height: 1.5">
       Профиль настроен
       <template v-if="auth.workFormat === 'company' && auth.companyVerified">

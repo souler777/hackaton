@@ -3,7 +3,7 @@
     <header class="ent-nav">
       <NuxtLink to="/entrepreneur/tasks" class="app-header__brand">
         <img src="~/assets/brand/key-mark.svg" alt="" width="36" height="36" />
-        КЛЮЧ
+        синтез
       </NuxtLink>
 
       <nav class="ent-nav__links">
@@ -30,7 +30,7 @@
     <footer class="ent-foot">
       <div class="app-header__brand" style="opacity: 0.65">
         <img src="~/assets/brand/key-mark.svg" alt="" width="36" height="36" />
-        КЛЮЧ
+        синтез
       </div>
       <p>
         AI-платформа для тех, кто решает<br />

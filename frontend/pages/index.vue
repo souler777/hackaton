@@ -1,6 +1,6 @@
 <template>
   <div>
-    <p class="eyebrow">Платформа «Ключ»</p>
+    <p class="eyebrow">Платформа «Синтез»</p>
     <h1 class="display">Боль → задача → пилот → ключ</h1>
     <p class="muted" style="max-width: 520px; line-height: 1.5">
       Предприниматель формулирует KPI. Разработчик доказывает эффект. Один ключ на боль.

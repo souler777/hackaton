@@ -1,7 +1,7 @@
 <template>
   <div class="dev-shell">
     <header class="dev-top">
-      <NuxtLink to="/developer" class="dev-logo"><i />КЛЮЧ</NuxtLink>
+      <NuxtLink to="/developer" class="dev-logo"><i />синтез</NuxtLink>
       <nav class="dev-nav">
         <NuxtLink to="/developer/orders">Заказы</NuxtLink>
         <NuxtLink to="/developer/categories">Компетенции</NuxtLink>

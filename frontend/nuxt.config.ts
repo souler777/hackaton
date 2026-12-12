@@ -6,10 +6,10 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   app: {
     head: {
-      title: 'Код внедрения',
+      title: 'Синтез',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'description', content: 'Матчинг предпринимателей и разработчиков через пилоты и ключи на боли' },
+        { name: 'description', content: 'Синтез — матчинг предпринимателей и разработчиков через пилоты и ключи на боли' },
       ],
     },
   },

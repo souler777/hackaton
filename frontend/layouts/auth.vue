@@ -3,7 +3,7 @@
     <header class="auth-top">
       <NuxtLink to="/" class="app-header__brand">
         <img src="~/assets/brand/key-mark.svg" alt="" width="36" height="36" />
-        КЛЮЧ
+        синтез
       </NuxtLink>
       <div class="auth-top__meta">
         <span>{{ metaLabel }}</span>
