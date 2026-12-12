@@ -59,6 +59,11 @@
 
 Без `passed` пилот не стартует.
 
+### Chat (переписка после пилота)
+`id`, `taskId`, `pilotId?`, участники (заказчик и разработчик), `lastMessage?`, `unreadCount`; сообщения: `senderRole` (`entrepreneur`|`developer`|`system`), `text`, `createdAt`.
+
+Понравился пилот → confirm KPI → система открывает чат, чтобы стороны договорились о следующих шагах. Один чат на пару «задача + разработчик».
+
 ### CodeReview (проверка проекта разработчика)
 `id`, `developerId`, `proofId?`, `source` (`github`|`upload`), `repoUrl?`, `name`, `commit?`, `status`, `stage`, `progress`, `overallScore?`, `level?`, `report?`
 
@@ -91,7 +96,7 @@
 3. Entrepreneur: смотрит `/developers/{id}`, инициирует связку.
 4. Обе стороны проходят **рокировку** → старт Pilot с KPI из Task.
 5. Developer: ведёт Pilot, шлёт демки → `awaiting_confirm`.
-6. Entrepreneur: confirm KPI → backend при выполнении условий выдаёт Key на **14 дней**.
+6. Entrepreneur: confirm KPI → backend при выполнении условий выдаёт Key на **14 дней** и открывает **чат** с разработчиком.
 7. Другие разработчики по этой боли видят `locked-by-other`, пока ключ жив и держатель активен.
 
 ## Подписка (рутина, не сила рынка)

@@ -85,7 +85,7 @@ Roadmap-поля: `title`, `industry`, `pain`, `constraints`, `expectedResult` (
 | GET | `/pilots` | `?role=entrepreneur\|developer` | `Pilot[]` |
 | GET | `/pilots/{id}` | — | `Pilot` |
 | POST | `/pilots/{id}/submit` | → `awaiting_confirm` | `Pilot` |
-| POST | `/pilots/{id}/confirm` | entrepreneur; **выдаёт Key на 14 дней** | `{ pilot, key? }` |
+| POST | `/pilots/{id}/confirm` | entrepreneur; **выдаёт Key на 14 дней** и открывает чат | `{ pilot, key?, chatId }` |
 | POST | `/pilots/{id}/fail` | failed; ключ не выдаём / revoke если был | `Pilot` |
 
 При confirm: если на `(painId, industry)` уже чужой активный ключ → **409** `{ code: "pain_locked" }`.  
@@ -121,6 +121,23 @@ AFK: нет `touch` ~5 дней по эксклюзивным заказам →
 | POST | `/ai/pilot-weekly` | entrepreneur | `{ pilotId }` | `{ summary, askNext[] }` |
 
 На прототипе без подписки можно отдавать 402/403 `{ code: "subscription_required" }` или урезанный мок.
+
+## Chats (заказчик ↔ разработчик)
+
+Понравился пилот → заказчик подтверждает KPI → `POST /pilots/{id}/confirm` открывает чат и возвращает `chatId`.
+Открыть чат раньше (по активному пилоту) — `POST /chats {pilotId}`. Один чат на пару «задача + разработчик», доступ только у двоих.
+
+| Method | Path | Кто | Notes | Response |
+|--------|------|-----|-------|----------|
+| POST | `/chats` | entrepreneur (владелец задачи) | `{ pilotId }`; повторно — тот же чат (200); провален пилот → 409 `pilot_not_chattable` | `201 Chat` |
+| GET | `/chats` | участник | мои чаты, свежие сверху, с `lastMessage` и `unreadCount` | `Chat[]` |
+| GET | `/chats/{id}` | участник | — | `Chat` |
+| GET | `/chats/{id}/messages` | участник | `?after=<id>&limit=50&markRead=true` — опрос новых | `ChatMessage[]` (старые сверху) |
+| POST | `/chats/{id}/messages` | участник | `{ text }` 1–4000 символов; > 30 в минуту → 429 | `201 ChatMessage` |
+| POST | `/chats/{id}/read` | участник | отметить прочитанным | 204 |
+
+Первое сообщение — системное («заказчик открыл чат»). Уведомления: `chat_opened` разработчику; `chat_message` — одно на пачку непрочитанных.
+Фронт опрашивает `GET /chats/{id}/messages?after=<последний id>` раз в 3–5 секунд и `GET /chats` для бейджа непрочитанных.
 
 ## Code review (проверка проектов разработчика)
 
