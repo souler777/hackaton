@@ -433,6 +433,11 @@ class InfronAi(MockAi):
         )
         if isinstance(data, dict) and data.get("businessSummary"):
             summary = data["businessSummary"]
+            if isinstance(summary, str) and summary.strip().startswith("["):
+                try:  # GigaChat sometimes puts a JSON list inside the string
+                    summary = json.loads(summary)
+                except ValueError:
+                    summary = summary.strip("[]")
             if isinstance(summary, list):  # some models answer with a list of sentences
                 summary = " ".join(str(x).strip().rstrip(".") + "." for x in summary if str(x).strip())
             recs = data.get("recommendations") or []

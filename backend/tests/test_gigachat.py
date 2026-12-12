@@ -64,3 +64,16 @@ def test_code_report_normalizes_lists_and_numbering(monkeypatch):
     out = asyncio.run(g.code_report(brief))
     assert out["businessSummary"] == "Проект понятный. Нужны тесты."
     assert out["recommendations"] == ["Добавить тесты", "Настроить CI", "Docker"]
+
+
+def test_code_report_list_inside_string(monkeypatch):
+    answer = {"businessSummary": '["Готов к пилоту", "Нужны тесты."]', "recommendations": ["Тесты"]}
+
+    def handler(request: httpx.Request):
+        if request.url.path.endswith("/oauth"):
+            return httpx.Response(200, json={"access_token": "tok", "expires_at": 4102444800000})
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(answer, ensure_ascii=False)}}]})
+
+    g = _provider(monkeypatch, handler)
+    brief = {"scores": {"level": "junior", "overall": 40, "dimensions": [{"title": "Тесты", "score": 10}]}, "topFindings": [], "readiness": []}
+    assert asyncio.run(g.code_report(brief))["businessSummary"] == "Готов к пилоту. Нужны тесты."
