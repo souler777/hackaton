@@ -28,8 +28,11 @@
   --danger: #d23434;
   --danger-soft: #fbe5e5;
 
-  --font: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Unbounded', 'Manrope', system-ui, sans-serif;
+  /* Figma uses SF Pro Expanded for all text. Apple's font cannot be shipped with the site,
+     so it is used when installed (macOS, or from developer.apple.com/fonts); otherwise the
+     self-hosted wide fallbacks: Unbounded for display, Manrope for text. */
+  --font: 'SF Pro Expanded', 'SF Pro', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'SF Pro Expanded', 'SF Pro', 'Unbounded', 'Manrope', system-ui, sans-serif;
   --r-sm: 12px;
   --r: 22px;
   --r-lg: 30px;
@@ -57,6 +60,8 @@ body {
   margin: 0;
   min-height: 100vh;
   font-family: var(--font);
+  /* the variable «SF Pro» picks its Expanded width from this; other fonts ignore it */
+  font-stretch: expanded;
   font-size: 15px;
   line-height: 1.5;
   background: var(--bg);
