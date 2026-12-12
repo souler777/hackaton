@@ -1,8 +1,6 @@
-# Frontend — Код внедрения
+# Frontend
 
-Nuxt shell (Phase 0). Клиабельный каркас без бизнес-логики.
-
-## Запуск
+Ветка: `front`. Контракт API: `../docs/api.md`, `../docs/openapi.yaml`.
 
 ```bash
 cd frontend
@@ -10,16 +8,8 @@ npm install
 npm run dev
 ```
 
-Откроется `http://localhost:3000`.
+`NUXT_PUBLIC_API_BASE=http://localhost:8000/api/v1` (см. `docs/architecture.md`).
 
-## Владение
+Пока бэк не подключён — данные из `mocks/`. Типы в `types/models.ts` = схемы OpenAPI.
 
-См. `docs/frontend-ownership.md` в корне репо.
-
-- **Customer (напарник):** `pages/auth|onboarding|entrepreneur`, `stores/tasks`, `mocks/tasks`
-- **Dev (вы):** `pages/developer|developers`, `stores/developer|keys`, `mocks/keys|orders|…`
-- **Shared осторожно:** `layouts/`, `components/ui/`, контракт Pilot → Key
-
-## Киллерфича
-
-«Один ключ на боль» — UI: `/developer/keys`, состояния заказов на `/developer/orders`.
+Владение папками: `docs/architecture.md`.

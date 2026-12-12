@@ -1,41 +1,62 @@
-# Код внедрения — ИИ в бизнес
+# hackaton — Код внедрения
 
-Хакатон «Код внедрения» · Краснодар
+Публичный репозиторий: https://github.com/souler777/hackaton
 
-Платформа сводит предпринимателей и разработчиков: **боль → задача → пилот по KPI → ключ на боль**.
+Платформа: предприниматель формулирует боль и KPI → матчинг разработчиков → пилот → подтверждение KPI → **ключ на боль** (30 дней exclusive).
 
-## Киллерфича
+## Ветки
 
-**Один ключ на боль** — кто доказал эффект в пилоте, 30 дней ведёт похожие заказы; остальные по этой боли закрыты. Не удержал результат — ключ отбирают.
+| Ветка | Назначение |
+|-------|------------|
+| `main` | Стабильная сборка / релизы |
+| `front` | Nuxt frontend |
+| `back` | Backend API |
+| `docs` | Документация-контракт (источник правды для фронта и бэка) |
 
-## Фокус
+Рабочий процесс: фичи в `front` / `back`, контракты сначала или параллельно в `docs`. Перед задачей: `git fetch && git pull`.
 
-- Матчинг и репутация от подтверждённых пилотов
-- Пилот + подтверждение KPI (успех задаёт предприниматель)
-- Junior + наставник — после ключа
-- Микрообучение — не делаем
+## Стек
 
-Подробнее: [docs/focus.md](docs/focus.md), [docs/user-flows.md](docs/user-flows.md), [docs/frontend-ownership.md](docs/frontend-ownership.md).
+- **Frontend:** Nuxt 3/4, Vue 3, Pinia, CSS variables
+- **Backend:** FastAPI (Python), PostgreSQL
+- **AI:** GigaChat / YandexGPT (или мок на прототипе)
+- **Контракт API:** OpenAPI 3 — `docs/openapi.yaml`
 
-## Frontend
-
-Ветка: **`front`**.
+## Быстрый старт
 
 ```bash
-cd frontend
-npm install
-npm run dev
+# Frontend
+git checkout front
+cd frontend && npm i && npm run dev
+
+# Backend
+git checkout back
+cd backend && python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+# Swagger UI: http://localhost:8000/docs
 ```
 
-Стек UI: Nuxt · Vue 3 · Pinia · CSS variables (дизайн Phase 2).
+Базовый URL API для фронта: `http://localhost:8000/api/v1`  
+(переменная `NUXT_PUBLIC_API_BASE`).
 
-Владение папками: [docs/frontend-ownership.md](docs/frontend-ownership.md).
+## Документация
 
-## Команда (фронт)
+Всё нужное для связки сторон — в `docs/` (4 файла):
 
-- **Dev-вертикаль (вы):** `/developer/**`, `/developers/[id]`, ключи, категории, proofs
-- **Customer-вертикаль (напарник):** auth, onboarding, `/entrepreneur/**`
+1. [docs/architecture.md](docs/architecture.md) — структура репо, ветки, владение папками, сущности
+2. [docs/domain.md](docs/domain.md) — роли, сценарии, ключ на боль, статусы
+3. [docs/api.md](docs/api.md) — REST-контракт, ошибки, auth
+4. [docs/openapi.yaml](docs/openapi.yaml) — OpenAPI 3 (Swagger)
 
-## Демо-критерий
+## Коммиты
 
-Заказчик создал боль → увидел разработчиков → подтвердил пилот → ключ 30 дней → у другого разработчика заказы по боли `locked`.
+Google-style prefixes:
+
+- `feat(customer):` / `feat(developer):` / `feat(api):`
+- `chore(frontend):` / `chore(backend):`
+- `docs:`
+
+## Права
+
+Репозиторий публичный. Коллабораторам нужна роль **admin** (или write как минимум) для пуша в ветки. Настройки: Settings → Collaborators.

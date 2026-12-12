@@ -1,0 +1,746 @@
+openapi: 3.0.3
+info:
+  title: Hackaton API
+  version: 0.1.0
+  description: Контракт фронт ↔ бэк. Базовый путь /api/v1.
+servers:
+  - url: http://localhost:8000/api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: auth
+  - name: tasks
+  - name: developers
+  - name: matching
+  - name: pilots
+  - name: keys
+  - name: notifications
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      security: []
+      summary: Register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+  /auth/login:
+    post:
+      tags: [auth]
+      security: []
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+  /auth/refresh:
+    post:
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: Current user
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+  /auth/me/onboarding:
+    patch:
+      tags: [auth]
+      summary: Set role and work format
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OnboardingPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+  /tasks:
+    get:
+      tags: [tasks]
+      summary: List my tasks
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+    post:
+      tags: [tasks]
+      summary: Create task draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskWrite'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /tasks/upload:
+    post:
+      tags: [tasks]
+      summary: Upload TZ file → draft
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /tasks/{id}:
+    get:
+      tags: [tasks]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+    patch:
+      tags: [tasks]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskWrite'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /tasks/{id}/ai-review:
+    post:
+      tags: [tasks]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiTaskReview'
+  /tasks/{id}/publish:
+    post:
+      tags: [tasks]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Unrealistic TZ
+  /tasks/{id}/matches:
+    get:
+      tags: [matching]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MatchItem'
+  /developers/me:
+    get:
+      tags: [developers]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeveloperProfile'
+    patch:
+      tags: [developers]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                company: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeveloperProfile'
+  /developers/{id}:
+    get:
+      tags: [developers]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeveloperProfile'
+  /developers/me/proofs:
+    get:
+      tags: [developers]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Proof'
+    post:
+      tags: [developers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProofWrite'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proof'
+  /developers/me/proofs/{id}:
+    delete:
+      tags: [developers]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Deleted
+  /developers/me/categories:
+    get:
+      tags: [developers]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExpertiseCategory'
+  /developers/me/expertise/recompute:
+    post:
+      tags: [developers]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExpertiseCategory'
+  /orders:
+    get:
+      tags: [matching]
+      summary: Developer order feed
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderCard'
+  /pilots:
+    get:
+      tags: [pilots]
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [entrepreneur, developer]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pilot'
+    post:
+      tags: [pilots]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PilotCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pilot'
+  /pilots/{id}:
+    get:
+      tags: [pilots]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pilot'
+  /pilots/{id}/submit:
+    post:
+      tags: [pilots]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pilot'
+  /pilots/{id}/confirm:
+    post:
+      tags: [pilots]
+      summary: Confirm KPI → grant Key
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmPilotResponse'
+        '409':
+          description: pain_locked
+  /pilots/{id}/fail:
+    post:
+      tags: [pilots]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pilot'
+  /keys:
+    get:
+      tags: [keys]
+      parameters:
+        - name: mine
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Key'
+  /keys/me:
+    get:
+      tags: [keys]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Key'
+  /keys/by-pain:
+    get:
+      tags: [keys]
+      parameters:
+        - name: painId
+          in: query
+          required: true
+          schema: { type: string }
+        - name: industry
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                nullable: true
+                allOf:
+                  - $ref: '#/components/schemas/Key'
+  /keys/{id}/revoke:
+    post:
+      tags: [keys]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Key'
+  /notifications:
+    get:
+      tags: [notifications]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notification'
+  /notifications/{id}/read:
+    post:
+      tags: [notifications]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: OK
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    UserRole:
+      type: string
+      enum: [entrepreneur, developer]
+    WorkFormat:
+      type: string
+      enum: [solo, company]
+    TaskStatus:
+      type: string
+      enum: [draft, published, matching, in_pilot, done]
+    PilotStatus:
+      type: string
+      enum: [active, awaiting_confirm, confirmed, failed]
+    OrderAccess:
+      type: string
+      enum: [open, exclusive-you, locked-by-other]
+    ExpertiseLevel:
+      type: string
+      enum: [expert, partial, weak]
+    User:
+      type: object
+      required: [id, email, role, workFormat, companyVerified, displayName]
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        role:
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/UserRole' }]
+        workFormat:
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/WorkFormat' }]
+        companyVerified: { type: boolean }
+        displayName: { type: string }
+    RegisterRequest:
+      type: object
+      required: [email, password, displayName]
+      properties:
+        email: { type: string }
+        password: { type: string }
+        displayName: { type: string }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password: { type: string }
+    TokenPair:
+      type: object
+      required: [accessToken, refreshToken]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+    AuthResponse:
+      allOf:
+        - $ref: '#/components/schemas/TokenPair'
+        - type: object
+          required: [user]
+          properties:
+            user:
+              $ref: '#/components/schemas/User'
+    OnboardingPatch:
+      type: object
+      required: [role, workFormat]
+      properties:
+        role: { $ref: '#/components/schemas/UserRole' }
+        workFormat: { $ref: '#/components/schemas/WorkFormat' }
+        companyVerified: { type: boolean }
+    Task:
+      type: object
+      required: [id, title, industry, pain, constraints, expectedResult, kpi, status, aiFlags, entrepreneurId]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        industry: { type: string }
+        pain: { type: string }
+        constraints: { type: string }
+        expectedResult: { type: string }
+        kpi: { type: string }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        aiFlags:
+          type: array
+          items: { type: string }
+        unrealistic: { type: boolean }
+        entrepreneurId: { type: string }
+        painId:
+          type: string
+          description: Стабильный id боли для ключей (нормализованный)
+    TaskWrite:
+      type: object
+      properties:
+        title: { type: string }
+        industry: { type: string }
+        pain: { type: string }
+        constraints: { type: string }
+        expectedResult: { type: string }
+        kpi: { type: string }
+    AiTaskReview:
+      type: object
+      required: [aiFlags, unrealistic, hints]
+      properties:
+        aiFlags:
+          type: array
+          items: { type: string }
+        unrealistic: { type: boolean }
+        hints:
+          type: array
+          items: { type: string }
+    Proof:
+      type: object
+      required: [id, developerId, kind, title]
+      properties:
+        id: { type: string }
+        developerId: { type: string }
+        kind:
+          type: string
+          enum: [project, certificate, repo]
+        title: { type: string }
+        url: { type: string }
+        note: { type: string }
+    ProofWrite:
+      type: object
+      required: [kind, title]
+      properties:
+        kind:
+          type: string
+          enum: [project, certificate, repo]
+        title: { type: string }
+        url: { type: string }
+        note: { type: string }
+    ExpertiseCategory:
+      type: object
+      required: [id, name, score, verdict, evidenceIds, aiRationale]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        score: { type: number, minimum: 0, maximum: 100 }
+        verdict: { $ref: '#/components/schemas/ExpertiseLevel' }
+        evidenceIds:
+          type: array
+          items: { type: string }
+        aiRationale: { type: string }
+    DeveloperProfile:
+      type: object
+      required: [id, userId, name, categories, proofIds, activeKeyIds]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        name: { type: string }
+        company: { type: string }
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpertiseCategory'
+        proofIds:
+          type: array
+          items: { type: string }
+        activeKeyIds:
+          type: array
+          items: { type: string }
+    MatchItem:
+      type: object
+      required: [developerId, matchPercent, rationale]
+      properties:
+        developerId: { type: string }
+        matchPercent: { type: number }
+        rationale: { type: string }
+        categories:
+          type: array
+          items: { type: string }
+    OrderCard:
+      type: object
+      required: [id, taskId, title, pain, industry, budget, deadline, matchPercent, access]
+      properties:
+        id: { type: string }
+        taskId: { type: string }
+        title: { type: string }
+        pain: { type: string }
+        industry: { type: string }
+        budget: { type: string }
+        deadline: { type: string }
+        matchPercent: { type: number }
+        access: { $ref: '#/components/schemas/OrderAccess' }
+        keyHolderId: { type: string }
+    Pilot:
+      type: object
+      required: [id, taskId, developerId, kpi, status]
+      properties:
+        id: { type: string }
+        taskId: { type: string }
+        developerId: { type: string }
+        kpi: { type: string }
+        status: { $ref: '#/components/schemas/PilotStatus' }
+        mentorId: { type: string }
+    PilotCreate:
+      type: object
+      required: [taskId, developerId]
+      properties:
+        taskId: { type: string }
+        developerId: { type: string }
+        kpi: { type: string }
+        mentorId: { type: string }
+    Key:
+      type: object
+      required: [id, painId, painLabel, industry, holderDeveloperId, grantedAt, expiresAt, daysLeft, confirmedEffect]
+      properties:
+        id: { type: string }
+        painId: { type: string }
+        painLabel: { type: string }
+        industry: { type: string }
+        holderDeveloperId: { type: string }
+        grantedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        daysLeft: { type: integer }
+        confirmedEffect: { type: string }
+        revoked: { type: boolean }
+    ConfirmPilotResponse:
+      type: object
+      required: [pilot, key]
+      properties:
+        pilot: { $ref: '#/components/schemas/Pilot' }
+        key: { $ref: '#/components/schemas/Key' }
+    Notification:
+      type: object
+      required: [id, type, text, read, createdAt]
+      properties:
+        id: { type: string }
+        type: { type: string }
+        text: { type: string }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    Error:
+      type: object
+      properties:
+        detail: {}
+        code: { type: string }
