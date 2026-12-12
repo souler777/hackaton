@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Hackaton API
   version: 0.1.0
-  description: Контракт фронт ↔ бэк. Базовый путь /api/v1.
+  description: Контракт фронт ↔ бэк. Базовый путь /api/v1. Ключ TTL 14д, AFK 5д. AI только через backend/Infron.
 servers:
   - url: http://localhost:8000/api/v1
 security:
@@ -15,6 +15,8 @@ tags:
   - name: pilots
   - name: keys
   - name: notifications
+  - name: role-swaps
+  - name: ai
 paths:
   /auth/register:
     post:
@@ -496,6 +498,247 @@ paths:
       responses:
         '204':
           description: OK
+
+  /tasks/{id}/freeze:
+    post:
+      tags: [tasks]
+      summary: Freeze stale task
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /tasks/{id}/unfreeze:
+    post:
+      tags: [tasks]
+      summary: Unfreeze task
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /role-swaps:
+    post:
+      tags: [role-swaps]
+      summary: Start role-swap before pilot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleSwapCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleSwap'
+  /role-swaps/{id}:
+    get:
+      tags: [role-swaps]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleSwap'
+  /role-swaps/{id}/submit:
+    post:
+      tags: [role-swaps]
+      summary: Submit answers for current user side
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleSwapSubmit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleSwap'
+  /keys/{id}/touch:
+    post:
+      tags: [keys]
+      summary: Mark key activity on exclusive orders
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Key'
+  /ai/demos/review:
+    post:
+      tags: [ai]
+      summary: Entrepreneur demo coverage review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pilotId]
+              properties:
+                pilotId: { type: string }
+                demoText: { type: string }
+                demoUrl: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoReviewResponse'
+  /ai/chat/clarifying-questions:
+    post:
+      tags: [ai]
+      summary: Full clarifying questions pack for chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskId]
+              properties:
+                taskId: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questions]
+                properties:
+                  questions:
+                    type: array
+                    items: { type: string }
+  /ai/demos/preflight:
+    post:
+      tags: [ai]
+      summary: Developer demo preflight before send
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskId, demoText]
+              properties:
+                taskId: { type: string }
+                demoText: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoReviewResponse'
+  /ai/translate:
+    post:
+      tags: [ai]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, direction]
+              properties:
+                text: { type: string }
+                direction:
+                  type: string
+                  enum: [tech_to_business, business_to_tech]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text]
+                properties:
+                  text: { type: string }
+  /ai/similar-pilots:
+    post:
+      tags: [ai]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskId]
+              properties:
+                taskId: { type: string }
+      responses:
+        '200':
+          description: OK
+  /ai/digest:
+    post:
+      tags: [ai]
+      summary: Developer daily digest
+      responses:
+        '200':
+          description: OK
+  /ai/task-rewrite:
+    post:
+      tags: [ai]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskId]
+              properties:
+                taskId: { type: string }
+      responses:
+        '200':
+          description: OK
+  /ai/pilot-weekly:
+    post:
+      tags: [ai]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pilotId]
+              properties:
+                pilotId: { type: string }
+      responses:
+        '200':
+          description: OK
+
 components:
   securitySchemes:
     bearerAuth:
@@ -518,7 +761,7 @@ components:
       enum: [solo, company]
     TaskStatus:
       type: string
-      enum: [draft, published, matching, in_pilot, done]
+      enum: [draft, published, matching, in_pilot, done, frozen, expired]
     PilotStatus:
       type: string
       enum: [active, awaiting_confirm, confirmed, failed]
@@ -585,7 +828,9 @@ components:
         industry: { type: string }
         pain: { type: string }
         constraints: { type: string }
-        expectedResult: { type: string }
+        expectedResult:
+          type: string
+          description: Условия пилота (срок/бюджет/артефакт)
         kpi: { type: string }
         status: { $ref: '#/components/schemas/TaskStatus' }
         aiFlags:
@@ -596,6 +841,13 @@ components:
         painId:
           type: string
           description: Стабильный id боли для ключей (нормализованный)
+        publishedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        editCount: { type: integer, minimum: 0 }
+        frozen: { type: boolean }
+        frozenReason: { type: string }
+        lastQuestionAt: { type: string, format: date-time }
+        lastAnswerAt: { type: string, format: date-time }
     TaskWrite:
       type: object
       properties:
@@ -704,12 +956,59 @@ components:
         mentorId: { type: string }
     PilotCreate:
       type: object
-      required: [taskId, developerId]
+      required: [taskId, developerId, roleSwapId]
       properties:
         taskId: { type: string }
         developerId: { type: string }
         kpi: { type: string }
         mentorId: { type: string }
+        roleSwapId: { type: string }
+    RoleSwapStatus:
+      type: string
+      enum: [pending, passed, failed]
+    RoleSwap:
+      type: object
+      required: [id, taskId, developerId, entrepreneurId, status]
+      properties:
+        id: { type: string }
+        taskId: { type: string }
+        developerId: { type: string }
+        entrepreneurId: { type: string }
+        status: { $ref: '#/components/schemas/RoleSwapStatus' }
+        entrepreneurAnswers:
+          type: array
+          items: { type: string }
+        developerAnswers:
+          type: array
+          items: { type: string }
+    RoleSwapCreate:
+      type: object
+      required: [taskId, developerId]
+      properties:
+        taskId: { type: string }
+        developerId: { type: string }
+    RoleSwapSubmit:
+      type: object
+      required: [asRole, answers]
+      properties:
+        asRole:
+          type: string
+          enum: [entrepreneur_as_developer, developer_as_entrepreneur]
+        answers:
+          type: array
+          items: { type: string }
+    DemoReviewResponse:
+      type: object
+      required: [coveragePercent, strengths, gaps, summary]
+      properties:
+        coveragePercent: { type: number }
+        strengths:
+          type: array
+          items: { type: string }
+        gaps:
+          type: array
+          items: { type: string }
+        summary: { type: string }
     Key:
       type: object
       required: [id, painId, painLabel, industry, holderDeveloperId, grantedAt, expiresAt, daysLeft, confirmedEffect]
@@ -724,12 +1023,15 @@ components:
         daysLeft: { type: integer }
         confirmedEffect: { type: string }
         revoked: { type: boolean }
+        lastOrderTouchAt: { type: string, format: date-time }
     ConfirmPilotResponse:
       type: object
-      required: [pilot, key]
+      required: [pilot]
       properties:
         pilot: { $ref: '#/components/schemas/Pilot' }
-        key: { $ref: '#/components/schemas/Key' }
+        key:
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/Key' }]
     Notification:
       type: object
       required: [id, type, text, read, createdAt]

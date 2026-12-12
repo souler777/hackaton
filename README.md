@@ -48,9 +48,10 @@ uvicorn app.main:app --reload --port 8000
 2. [docs/domain.md](./docs/domain.md) — роли, сущности, статусы, ключ, рокировка
 3. [docs/architecture.md](./docs/architecture.md) — структура репо, стек, env
 4. [docs/api.md](./docs/api.md) — REST-контракт
-5. [docs/openapi.yaml](./docs/openapi.yaml) — OpenAPI 3
-6. [docs/frontend-phases.md](./docs/frontend-phases.md) — фазы фронта и ownership
-7. [docs/checkpoints/](./docs/checkpoints/) — ворды к продуктовому и тех чек-поинту
+5. [docs/integration.md](./docs/integration.md) — **стык фронт↔бэк, антиконфликты**
+6. [docs/openapi.yaml](./docs/openapi.yaml) — OpenAPI 3
+7. [docs/frontend-phases.md](./docs/frontend-phases.md) — фазы фронта и ownership
+8. [docs/checkpoints/](./docs/checkpoints/) — ворды к продуктовому и тех чек-поинту
 
 Фронтендерам: `docs/frontend-phases.md` + ветка `front`.  
 Бэкендерам: `docs/domain.md` + `docs/api.md` + ветка `back`.

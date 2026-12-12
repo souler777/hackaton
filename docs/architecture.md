@@ -1,6 +1,6 @@
 # Архитектура и структура
 
-Продуктовый обзор: [product.md](./product.md). Домен и статусы: [domain.md](./domain.md).
+Продуктовый обзор: [product.md](./product.md). Домен: [domain.md](./domain.md). Стык: [integration.md](./integration.md).
 
 ## Репозиторий
 
@@ -9,6 +9,7 @@
 ├── README.md
 ├── docs/                 # ветка docs (контракт + продукт)
 │   ├── product.md        # функционал, киллеры, монетизация
+│   ├── integration.md    # стык фронт↔бэк
 │   ├── architecture.md   # этот файл
 │   ├── domain.md
 │   ├── api.md
