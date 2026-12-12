@@ -53,6 +53,13 @@ async def recompute(
                 mapped.append(item)
             item["evidenceIds"].append(r.id)
 
+    # One category per name: the AI map and the code reviews may both name the same category.
+    merged: dict[str, dict] = {}
+    for item in mapped:
+        into = merged.setdefault(item["name"], {**item, "evidenceIds": []})
+        into["evidenceIds"].extend(item["evidenceIds"])
+    mapped = list(merged.values())
+
     profile.categories.clear()
     await session.flush()
     for item in mapped:
