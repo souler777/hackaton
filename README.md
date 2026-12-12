@@ -1,8 +1,10 @@
-# hackaton — Код внедрения
+# Синтез (hackaton)
 
 Публичный репозиторий: https://github.com/souler777/hackaton.
 
-Платформа: предприниматель формулирует боль и KPI → матчинг разработчиков → пилот → подтверждение KPI → **ключ на боль** (30 дней exclusive).
+Платформа: предприниматель формулирует боль и KPI → AI-проверка ТЗ → матчинг по подтверждённым результатам → рокировка → пилот → confirm KPI → **ключ на боль** (14 дней, нельзя купить/передать).
+
+Короткий продуктовый обзор: [docs/product.md](./docs/product.md).
 
 ## Ветки
 
@@ -11,15 +13,15 @@
 | `main` | Стабильная сборка / релизы |
 | `front` | Nuxt frontend |
 | `back` | Backend API |
-| `docs` | Документация-контракт (источник правды для фронта и бэка) |
+| `docs` | Документация-контракт + продукт |
 
-Рабочий процесс: фичи в `front` / `back`, контракты сначала или параллельно в `docs`. Перед задачей: `git fetch && git pull`, прочитать новые коммиты других участников и обновить `docs/` под фактическое состояние. После задачи: один Google-style коммит на задачу и пуш в [souler777/hackaton](https://github.com/souler777/hackaton).
+Рабочий процесс: фичи в `front` / `back`, контракты и продукт в `docs`. Перед задачей: `git fetch && git pull`, прочитать новые коммиты других участников и обновить `docs/` под фактическое состояние. После задачи: один Google-style коммит на задачу и пуш в [souler777/hackaton](https://github.com/souler777/hackaton).
 
 ## Стек
 
-- **Frontend:** Nuxt 3/4, Vue 3, Pinia, CSS variables
+- **Frontend:** Nuxt 4, Vue 3, Pinia
 - **Backend:** FastAPI (Python), PostgreSQL
-- **AI:** GigaChat / YandexGPT (или мок на прототипе)
+- **AI:** мок на прототипе → Infron (OpenAI-compatible), ключ только на бэке
 - **Контракт API:** OpenAPI 3 — `docs/openapi.yaml`
 
 ## Быстрый старт
@@ -42,17 +44,27 @@ uvicorn app.main:app --reload --port 8000
 
 ## Документация
 
-1. [docs/architecture.md](docs/architecture.md) — структура репо, ветки, владение, env
-2. [docs/domain.md](docs/domain.md) — роли, сценарии, ключ на боль, статусы
-3. [docs/api.md](docs/api.md) — REST-контракт
-4. [docs/openapi.yaml](docs/openapi.yaml) — OpenAPI 3 (Swagger)
-5. [docs/frontend-phases.md](docs/frontend-phases.md) — **фазы фронта 0 / 1A / 1B / 2 / 3 и ownership папок**
+1. [docs/product.md](./docs/product.md) — **функционал, киллеры, монетизация, AI**
+2. [docs/domain.md](./docs/domain.md) — роли, сущности, статусы, ключ, рокировка
+3. [docs/architecture.md](./docs/architecture.md) — структура репо, стек, env
+4. [docs/api.md](./docs/api.md) — REST-контракт
+5. [docs/integration.md](./docs/integration.md) — **стык фронт↔бэк, антиконфликты**
+6. [docs/openapi.yaml](./docs/openapi.yaml) — OpenAPI 3
+7. [docs/frontend-phases.md](./docs/frontend-phases.md) — фазы фронта и ownership
+8. [docs/checkpoints/](./docs/checkpoints/) — ворды к продуктовому и тех чек-поинту
 
-Фронтендерам начинать с `docs/frontend-phases.md` + ветка `front`.
+Фронтендерам: `docs/frontend-phases.md` + ветка `front`.  
+Бэкендерам: `docs/domain.md` + `docs/api.md` + ветка `back`.
+
+## Главные правила продукта (шпаргалка)
+
+- Roadmap ТЗ: проблема → боли → ограничения → KPI → условия  
+- Confirm KPI = факт доверия  
+- Ключ: 14 дней, не продаётся, AFK ~5 дней → предупреждение/отзыв  
+- Подписка снимает рутину, не покупает силу на рынке  
+- AI только через backend  
 
 ## Коммиты
-
-Google-style prefixes:
 
 - `feat(customer):` / `feat(developer):` / `feat(api):`
 - `chore(frontend):` / `chore(backend):`
@@ -60,4 +72,4 @@ Google-style prefixes:
 
 ## Права
 
-Репозиторий публичный. Коллабораторам нужна роль **admin** (или write как минимум) для пуша в ветки. Настройки: Settings → Collaborators.
+Репозиторий публичный. Коллабораторам нужен **write** (или admin) для пуша.

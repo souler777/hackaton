@@ -4,7 +4,10 @@ Base: `/api/v1`
 Auth: `Authorization: Bearer <access_token>` (JWT)  
 Content-Type: `application/json`  
 Ошибки: `{ "detail": string | object, "code"?: string }`  
-Машиночитаемый контракт: [openapi.yaml](./openapi.yaml) → Swagger UI бэка `/docs`.
+Машиночитаемый контракт: [openapi.yaml](./openapi.yaml) → Swagger UI бэка `/docs`.  
+Стык фронт↔бэк без конфликтов: [integration.md](./integration.md).
+
+Константы продукта (бэк): `KEY_TTL_DAYS=14`, `KEY_AFK_DAYS=5`.
 
 ## Auth
 
@@ -12,34 +15,34 @@ Content-Type: `application/json`
 |--------|------|--------------|----------|
 | POST | `/auth/register` | `{ email, password, displayName }` | `{ user, accessToken, refreshToken }` |
 | POST | `/auth/login` | `{ email, password }` | то же |
+| POST | `/auth/magic-link` | `{ email, displayName? }` — письмо со ссылкой для регистрации/входа | `202 { sent, expiresInMinutes, devLink? }` |
+| POST | `/auth/magic-link/verify` | `{ token }` из ссылки | `{ user, accessToken, refreshToken }` |
 | POST | `/auth/refresh` | `{ refreshToken }` | `{ accessToken, refreshToken }` |
 | GET | `/auth/me` | — | `User` |
-| PATCH | `/auth/me/onboarding` | `{ role, workFormat, companyVerified? }` | `User` |
+| PATCH | `/auth/me/onboarding` | `{ role, workFormat?, companyVerified? }` — тип аккаунта можно сохранить отдельно | `User` |
+
+**Регистрация по magic link.** Пользователь вводит email → `POST /auth/magic-link` → письмо со ссылкой `MAGIC_LINK_URL?token=…` (15 минут, одноразовая, работает только последняя, до 5 писем в час) → страница фронта отправляет `POST /auth/magic-link/verify {token}` → токены. Новый email создаёт аккаунт без пароля с `role: null` → экран выбора типа аккаунта: разработчик или работодатель (`PATCH /auth/me/onboarding {role}`), затем формат работы. Существующий email просто входит. Без SMTP на сервере ссылка приходит в `devLink` (тестовый режим).
 
 ## Tasks (entrepreneur)
+
+Roadmap-поля: `title`, `industry`, `pain`, `constraints`, `expectedResult` (условия пилота), `kpi`.
 
 | Method | Path | Notes | Response |
 |--------|------|-------|----------|
 | GET | `/tasks` | свои задачи | `Task[]` |
 | POST | `/tasks` | создать draft | `Task` |
 | GET | `/tasks/{id}` | — | `Task` |
-| PATCH | `/tasks/{id}` | поля roadmap | `Task` |
-| POST | `/tasks/{id}/ai-review` | мок/LLM замечания | `{ aiFlags, unrealistic, hints[] }` |
-| POST | `/tasks/{id}/publish` | блок если unrealistic (или warn+force) | `Task` |
+| PATCH | `/tasks/{id}` | поля roadmap; `editCount++` | `Task` |
+| POST | `/tasks/{id}/ai-review` | Infron/мок | `{ aiFlags, unrealistic, hints[], qualityScore? }` |
+| POST | `/tasks/{id}/publish` | блок если unrealistic без `force` | `Task` |
+| POST | `/tasks/{id}/freeze` | заморозка боли `{ reason? }` | `Task` |
+| POST | `/tasks/{id}/unfreeze` | снять паузу | `Task` |
 | POST | `/tasks/upload` | `multipart` файл ТЗ → draft | `Task` |
 
-Пример create/patch body:
+Доп. поля `Task` (бэк считает / хранит): `painId`, `publishedAt`, `expiresAt`, `editCount`, `frozen`, `frozenReason`, `lastQuestionAt`, `lastAnswerAt`.  
+Статусы: `draft` \| `published` \| `matching` \| `in_pilot` \| `done` \| `frozen` \| `expired`.
 
-```json
-{
-  "title": "Авторазбор претензий",
-  "industry": "ритейл",
-  "pain": "долгий ручной разбор жалоб",
-  "constraints": "1 неделя, без доступа к ПДн",
-  "expectedResult": "черновик классификатора",
-  "kpi": "accuracy >= 80% на 50 кейсах"
-}
-```
+Тишина: если по задаче есть открытый вопрос исполнителя и долго нет ответа — бэк ускоряет expiry (право на тишину).
 
 ## Developers & proofs
 
@@ -51,50 +54,128 @@ Content-Type: `application/json`
 | GET | `/developers/me/proofs` | — | `Proof[]` |
 | POST | `/developers/me/proofs` | `{ kind, title, url?, note? }` | `Proof` |
 | DELETE | `/developers/me/proofs/{id}` | — | 204 |
-| POST | `/developers/me/expertise/recompute` | AI-вердикт по proofs | `ExpertiseCategory[]` |
+| POST | `/developers/me/expertise/recompute` | AI по proofs | `ExpertiseCategory[]` |
 | GET | `/developers/me/categories` | — | `ExpertiseCategory[]` |
 
 ## Matching
 
 | Method | Path | Notes | Response |
 |--------|------|-------|----------|
-| GET | `/tasks/{id}/matches` | для entrepreneur | `{ developerId, matchPercent, rationale, categories[] }[]` |
-| GET | `/orders` | лента для developer | `OrderCard[]` |
+| GET | `/tasks/{id}/matches` | entrepreneur; evidence-based | `MatchItem[]` |
+| GET | `/orders` | лента developer | `OrderCard[]` |
 
-`OrderCard.access` считается на бэке с учётом активных ключей.
+`OrderCard.access` **только на бэке**: `open` \| `exclusive-you` \| `locked-by-other`.
+
+## Role-swap (рокировка до пилота)
+
+| Method | Path | Notes | Response |
+|--------|------|-------|----------|
+| POST | `/role-swaps` | `{ taskId, developerId }` | `RoleSwap` |
+| GET | `/role-swaps/{id}` | — | `RoleSwap` |
+| POST | `/role-swaps/{id}/submit` | `{ asRole, answers[] }` текущий юзер | `RoleSwap` |
+
+`RoleSwap.status`: `pending` → `passed` \| `failed`.  
+`POST /pilots` без `passed` рокировки → **409** `{ code: "role_swap_required" }`.
 
 ## Pilots
 
 | Method | Path | Notes | Response |
 |--------|------|-------|----------|
-| POST | `/pilots` | `{ taskId, developerId, kpi?, mentorId? }` | `Pilot` |
+| POST | `/pilots` | `{ taskId, developerId, kpi?, mentorId?, roleSwapId }` | `Pilot` |
 | GET | `/pilots` | `?role=entrepreneur\|developer` | `Pilot[]` |
 | GET | `/pilots/{id}` | — | `Pilot` |
 | POST | `/pilots/{id}/submit` | → `awaiting_confirm` | `Pilot` |
-| POST | `/pilots/{id}/confirm` | entrepreneur; **выдаёт Key** | `{ pilot, key }` |
-| POST | `/pilots/{id}/fail` | revoke ключа если был / статус failed | `Pilot` |
+| POST | `/pilots/{id}/confirm` | entrepreneur; **выдаёт Key на 14 дней** | `{ pilot, key? }` |
+| POST | `/pilots/{id}/fail` | failed; ключ не выдаём / revoke если был | `Pilot` |
+
+При confirm: если на `(painId, industry)` уже чужой активный ключ → **409** `{ code: "pain_locked" }`.  
+Если условия ключа не выполнены — `key` может быть `null`, пилот всё равно `confirmed`.
 
 ## Keys
 
 | Method | Path | Notes | Response |
 |--------|------|-------|----------|
-| GET | `/keys` | `?mine=1` или все активные (admin) | `Key[]` |
-| GET | `/keys/me` | активные ключи текущего developer | `Key[]` |
+| GET | `/keys` | фильтры по политике | `Key[]` |
+| GET | `/keys/me` | активные ключи developer | `Key[]` |
 | GET | `/keys/by-pain` | `?painId=&industry=` | `Key \| null` |
-| POST | `/keys/{id}/revoke` | вручную / по правилам | `Key` |
+| POST | `/keys/{id}/touch` | developer открыл/принял заказ по ключу | `Key` |
+| POST | `/keys/{id}/revoke` | вручную / AFK / expiry | `Key` |
 
-Правило выдачи при `confirm`: если на `(painId, industry)` уже есть активный ключ у другого — 409 `{ code: "pain_locked" }` (или политика overwrite — зафиксировать в PR; default: не перезаписывать без revoke).
+AFK: нет `touch` ~5 дней по эксклюзивным заказам → notification warn → revoke.
 
-## Notifications (минимум)
+Поля `Key`: + `lastOrderTouchAt?`, `revoked?`. TTL = 14 дней от `grantedAt`.
+
+## AI-ассистенты (подписка / рутина)
+
+Все вызовы **только через бэк** (Infron/мок). Не дают буст в выдаче и не выдают ключ.
+
+| Method | Path | Кто | Body (кратко) | Response |
+|--------|------|-----|---------------|----------|
+| POST | `/ai/demos/review` | entrepreneur | `{ pilotId, demoText или demoUrl }` | `{ coveragePercent, strengths[], gaps[], summary }` |
+| POST | `/ai/chat/clarifying-questions` | developer | `{ taskId }` | `{ questions[] }` |
+| POST | `/ai/demos/preflight` | developer | `{ taskId, demoText }` | `{ coveragePercent, gaps[], summary }` |
+| POST | `/ai/translate` | developer | `{ text, direction: tech_to_business\|business_to_tech }` | `{ text }` |
+| POST | `/ai/similar-pilots` | developer | `{ taskId }` | `{ items[] }` |
+| POST | `/ai/digest` | developer | — | `{ items[] }` |
+| POST | `/ai/task-rewrite` | entrepreneur | `{ taskId }` | `{ suggestions[] }` |
+| POST | `/ai/pilot-weekly` | entrepreneur | `{ pilotId }` | `{ summary, askNext[] }` |
+
+На прототипе без подписки можно отдавать 402/403 `{ code: "subscription_required" }` или урезанный мок.
+
+## Code review (проверка проектов разработчика)
+
+| Method | Path | Кто | Notes | Response |
+|--------|------|-----|-------|----------|
+| POST | `/code-reviews` | developer | `{ githubUrl, consent: true, proofId? }` — публичный GitHub | `202 CodeReview` |
+| POST | `/code-reviews/upload` | developer | multipart: `file` (ZIP), `consent`, `proofId?` | `202 CodeReview` |
+| GET | `/code-reviews/{id}` | все, без токена | статус и прогресс, по готовности — полный отчёт | `CodeReview` |
+| GET | `/developers/me/code-reviews` | developer | мои проверки без тела отчёта | `CodeReview[]` |
+| GET | `/developers/{id}/code-reviews` | все, без токена | готовые проверки разработчика | `CodeReview[]` |
+
+Статусы: `queued → fetching → analyzing → reviewing → done | failed`; фронт опрашивает `GET /code-reviews/{id}` и показывает `stage` и `progress`.
+Отчёт публичный. Код только читается (не запускается); без `consent: true` → `400 consent_required`; одна проверка за раз → `409 review_in_progress`.
+Модели: архитектура — Kimi, ревью файлов — DeepSeek, перепроверка находок — GLM (Infron); текст для бизнеса — GigaChat (`AI_PROVIDER=gigachat`).
+Баллы считает сервер по фактам и подтверждённым находкам, не модель. Готовый отчёт добавляет доказательство в компетенции разработчика.
+Ошибки при загрузке кода приходят в `errorCode`: `repo_not_found`, `ref_not_found`, `github_rate_limited`, `archive_too_large`, `bad_archive`, `no_source`, `interrupted`, `review_failed`.
+
+## Notifications
 
 | Method | Path | Response |
 |--------|------|----------|
 | GET | `/notifications` | `{ id, type, text, read, createdAt }[]` |
 | POST | `/notifications/{id}/read` | 204 |
 
+Типы (ориентир): `task_expiring`, `silence_warning`, `key_afk_warning`, `key_revoked`, `pilot_awaiting_confirm`, `role_swap_pending`.  
+Бэк также шлёт: `task_expired`, `task_frozen`, `role_swap_result`, `pilot_started`, `pilot_confirmed`, `pilot_failed`, `key_granted`.
+
+## Как это реализовано на бэке (ветка `back`)
+
+- Принудительная публикация: `POST /tasks/{id}/publish?force=true`; без `force` нереалистичное ТЗ → `400 task_unrealistic`, в `detail` — `aiFlags` и `hints`.
+- `GET /keys?mine=true` — все ключи текущего разработчика вместе с историей (revoked/expired); без `mine` — все активные ключи.
+- Публичный `GET /developers/{id}` работает и без токена.
+
+Коды ошибок (`code` в теле ответа):
+
+| HTTP | code | Когда |
+|------|------|-------|
+| 400 | `task_unrealistic` | publish без `force` |
+| 400 | `magic_link_invalid`, `magic_link_used`, `magic_link_expired` | ссылка из письма не подходит |
+| 401 | `not_authenticated`, `invalid_token`, `invalid_credentials`, `invalid_refresh_token` | авторизация |
+| 429 | `too_many_requests` | больше 5 писем в час на один email |
+| 502 / 503 | `email_send_failed` / `email_not_configured` | письмо не ушло / почта не настроена |
+| 403 | `role_required`, `not_task_owner`, `role_mismatch`, `not_key_holder`, `not_pilot_developer`, `not_pilot_participant`, `not_role_swap_participant`, `task_not_visible` | чужая роль / объект |
+| 404 | `task_not_found`, `pilot_not_found`, `key_not_found`, `developer_not_found`, `proof_not_found`, `role_swap_not_found`, `notification_not_found` | нет объекта |
+| 409 | `pain_locked` | чужой активный ключ на `(painId, industry)` |
+| 409 | `role_swap_required` | пилот без пройденной рокировки |
+| 409 | `email_taken`, `role_locked`, `task_locked`, `task_not_draft`, `task_not_open`, `task_not_frozen`, `task_not_freezable`, `pilot_not_active`, `pilot_not_awaiting_confirm`, `pilot_closed`, `role_swap_closed`, `key_inactive` | неверный статус |
+| 413 | `file_too_large` | upload > 2 МБ |
+| 422 | `validation_error` | тело запроса не по схеме |
+
+Подробности и пробелы контракта: [backend/README.md](../backend/README.md).
+
 ## CORS / фронт
 
 Разрешить `http://localhost:3000`.  
-Фронт: `$fetch(`${apiBase}/...`, { headers: { Authorization: `Bearer ${token}` } })`.
+Фронт: `$fetch(\`${apiBase}/...\`, { headers: { Authorization: \`Bearer ${token}\` } })`.
 
 Пока бэк не готов — stores читают `frontend/mocks/*` с теми же shape, что в OpenAPI.

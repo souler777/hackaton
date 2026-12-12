@@ -1,36 +1,48 @@
+"""Pydantic schemas 1:1 with docs/openapi.yaml (branch docs). Field names stay camelCase as in the contract."""
+
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, EmailStr, Field
 
 UserRole = Literal["entrepreneur", "developer"]
 WorkFormat = Literal["solo", "company"]
-TaskStatus = Literal["draft", "published", "matching", "in_pilot", "done"]
+TaskStatus = Literal["draft", "published", "matching", "in_pilot", "done", "frozen", "expired"]
 PilotStatus = Literal["active", "awaiting_confirm", "confirmed", "failed"]
 OrderAccess = Literal["open", "exclusive-you", "locked-by-other"]
 ExpertiseLevel = Literal["expert", "partial", "weak"]
 ProofKind = Literal["project", "certificate", "repo"]
+RoleSwapStatus = Literal["pending", "passed", "failed"]
+RoleSwapSide = Literal["entrepreneur_as_developer", "developer_as_entrepreneur"]
+TranslateDirection = Literal["tech_to_business", "business_to_tech"]
 
+
+# ---------- auth ----------
 
 class User(BaseModel):
     id: str
     email: EmailStr
-    role: Optional[UserRole] = None
-    workFormat: Optional[WorkFormat] = None
-    companyVerified: bool = False
+    role: Optional[UserRole]
+    workFormat: Optional[WorkFormat]
+    companyVerified: bool
     displayName: str
 
 
 class RegisterRequest(BaseModel):
     email: EmailStr
-    password: str
-    displayName: str
+    password: str = Field(min_length=6, max_length=128)
+    displayName: str = Field(default="", max_length=200)
 
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=1, max_length=128)
+
+
+class RefreshRequest(BaseModel):
+    refreshToken: str
 
 
 class TokenPair(BaseModel):
@@ -44,9 +56,26 @@ class AuthResponse(TokenPair):
 
 class OnboardingPatch(BaseModel):
     role: UserRole
-    workFormat: WorkFormat
-    companyVerified: bool = False
+    workFormat: Optional[WorkFormat] = None
+    companyVerified: Optional[bool] = None
 
+
+class MagicLinkRequest(BaseModel):
+    email: EmailStr
+    displayName: Optional[str] = Field(default=None, max_length=200)
+
+
+class MagicLinkSent(BaseModel):
+    sent: bool
+    expiresInMinutes: int
+    devLink: Optional[str] = Field(default=None, description="Only when SMTP is not configured (testing).")
+
+
+class MagicLinkVerify(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+
+
+# ---------- tasks ----------
 
 class Task(BaseModel):
     id: str
@@ -57,26 +86,40 @@ class Task(BaseModel):
     expectedResult: str
     kpi: str
     status: TaskStatus
-    aiFlags: list[str] = Field(default_factory=list)
+    aiFlags: list[str]
     unrealistic: bool = False
     entrepreneurId: str
     painId: Optional[str] = None
+    publishedAt: Optional[datetime] = None
+    expiresAt: Optional[datetime] = None
+    editCount: int = 0
+    frozen: bool = False
+    frozenReason: Optional[str] = None
+    lastQuestionAt: Optional[datetime] = None
+    lastAnswerAt: Optional[datetime] = None
 
 
 class TaskWrite(BaseModel):
-    title: Optional[str] = None
-    industry: Optional[str] = None
-    pain: Optional[str] = None
-    constraints: Optional[str] = None
-    expectedResult: Optional[str] = None
-    kpi: Optional[str] = None
+    title: Optional[str] = Field(default=None, max_length=1000)
+    industry: Optional[str] = Field(default=None, max_length=200)
+    pain: Optional[str] = Field(default=None, max_length=5000)
+    constraints: Optional[str] = Field(default=None, max_length=5000)
+    expectedResult: Optional[str] = Field(default=None, max_length=5000)
+    kpi: Optional[str] = Field(default=None, max_length=2000)
+
+
+class FreezeRequest(BaseModel):
+    reason: Optional[str] = Field(default=None, max_length=500)
 
 
 class AiTaskReview(BaseModel):
     aiFlags: list[str]
     unrealistic: bool
     hints: list[str]
+    qualityScore: Optional[int] = None
 
+
+# ---------- developers ----------
 
 class Proof(BaseModel):
     id: str
@@ -89,15 +132,15 @@ class Proof(BaseModel):
 
 class ProofWrite(BaseModel):
     kind: ProofKind
-    title: str
-    url: Optional[str] = None
-    note: Optional[str] = None
+    title: str = Field(min_length=1, max_length=300)
+    url: Optional[str] = Field(default=None, max_length=1000)
+    note: Optional[str] = Field(default=None, max_length=5000)
 
 
 class ExpertiseCategory(BaseModel):
     id: str
     name: str
-    score: float
+    score: float = Field(ge=0, le=100)
     verdict: ExpertiseLevel
     evidenceIds: list[str]
     aiRationale: str
@@ -108,10 +151,17 @@ class DeveloperProfile(BaseModel):
     userId: str
     name: str
     company: Optional[str] = None
-    categories: list[ExpertiseCategory] = Field(default_factory=list)
-    proofIds: list[str] = Field(default_factory=list)
-    activeKeyIds: list[str] = Field(default_factory=list)
+    categories: list[ExpertiseCategory]
+    proofIds: list[str]
+    activeKeyIds: list[str]
 
+
+class DeveloperPatch(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    company: Optional[str] = Field(default=None, max_length=200)
+
+
+# ---------- matching ----------
 
 class MatchItem(BaseModel):
     developerId: str
@@ -133,6 +183,28 @@ class OrderCard(BaseModel):
     keyHolderId: Optional[str] = None
 
 
+# ---------- role swaps / pilots / keys ----------
+
+class RoleSwap(BaseModel):
+    id: str
+    taskId: str
+    developerId: str
+    entrepreneurId: str
+    status: RoleSwapStatus
+    entrepreneurAnswers: Optional[list[str]] = None
+    developerAnswers: Optional[list[str]] = None
+
+
+class RoleSwapCreate(BaseModel):
+    taskId: str
+    developerId: str
+
+
+class RoleSwapSubmit(BaseModel):
+    asRole: RoleSwapSide
+    answers: list[str] = Field(min_length=1, max_length=20)
+
+
 class Pilot(BaseModel):
     id: str
     taskId: str
@@ -145,8 +217,9 @@ class Pilot(BaseModel):
 class PilotCreate(BaseModel):
     taskId: str
     developerId: str
-    kpi: Optional[str] = None
+    kpi: Optional[str] = Field(default=None, max_length=2000)
     mentorId: Optional[str] = None
+    roleSwapId: str
 
 
 class Key(BaseModel):
@@ -155,16 +228,17 @@ class Key(BaseModel):
     painLabel: str
     industry: str
     holderDeveloperId: str
-    grantedAt: str
-    expiresAt: str
+    grantedAt: datetime
+    expiresAt: datetime
     daysLeft: int
     confirmedEffect: str
     revoked: bool = False
+    lastOrderTouchAt: Optional[datetime] = None
 
 
 class ConfirmPilotResponse(BaseModel):
     pilot: Pilot
-    key: Key
+    key: Optional[Key] = None
 
 
 class Notification(BaseModel):
@@ -172,4 +246,117 @@ class Notification(BaseModel):
     type: str
     text: str
     read: bool
-    createdAt: str
+    createdAt: datetime
+
+
+# ---------- AI assistants ----------
+
+class DemoReviewRequest(BaseModel):
+    pilotId: str
+    demoText: Optional[str] = Field(default=None, max_length=20000)
+    demoUrl: Optional[str] = Field(default=None, max_length=1000)
+
+
+class DemoPreflightRequest(BaseModel):
+    taskId: str
+    demoText: str = Field(min_length=1, max_length=20000)
+
+
+class DemoReviewResponse(BaseModel):
+    coveragePercent: float
+    strengths: list[str]
+    gaps: list[str]
+    summary: str
+
+
+class TaskIdRequest(BaseModel):
+    taskId: str
+
+
+class PilotIdRequest(BaseModel):
+    pilotId: str
+
+
+class QuestionsResponse(BaseModel):
+    questions: list[str]
+
+
+class TranslateRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=10000)
+    direction: TranslateDirection
+
+
+class TranslateResponse(BaseModel):
+    text: str
+
+
+class SimilarPilot(BaseModel):
+    pilotId: str
+    taskTitle: str
+    industry: str
+    kpi: str
+    similarity: float
+
+
+class SimilarPilotsResponse(BaseModel):
+    items: list[SimilarPilot]
+
+
+class DigestItem(BaseModel):
+    type: str
+    text: str
+    refId: Optional[str] = None
+
+
+class DigestResponse(BaseModel):
+    items: list[DigestItem]
+
+
+class TaskRewriteSuggestion(BaseModel):
+    field: str
+    suggestion: str
+    reason: str
+
+
+class TaskRewriteResponse(BaseModel):
+    suggestions: list[TaskRewriteSuggestion]
+
+
+class PilotWeeklyResponse(BaseModel):
+    summary: str
+    askNext: list[str]
+
+
+# ---------- code review ----------
+
+CodeReviewStatus = Literal["queued", "fetching", "analyzing", "reviewing", "done", "failed"]
+
+
+class CodeReviewCreate(BaseModel):
+    githubUrl: str = Field(max_length=500, description="https://github.com/owner/repo (можно /tree/ветка)")
+    proofId: Optional[str] = Field(default=None, description="Доказательство, к которому привязать отчёт")
+    consent: bool = Field(description="Согласие отправить код на AI-анализ во внешние модели")
+
+
+class CodeReview(BaseModel):
+    id: str
+    developerId: str
+    proofId: Optional[str] = None
+    source: Literal["github", "upload"]
+    repoUrl: Optional[str] = None
+    name: str
+    commit: Optional[str] = None
+    status: CodeReviewStatus
+    stage: str
+    progress: int
+    errorCode: Optional[str] = None
+    error: Optional[str] = None
+    overallScore: Optional[int] = None
+    level: Optional[Literal["junior", "middle", "senior"]] = None
+    report: Optional[dict] = Field(
+        default=None,
+        description="Полный отчёт: passport, summary, scores, strengths, findings, security, hotspots, metrics, "
+        "techDebtHours, productionReadiness, authenticity, platform, recommendations, models",
+    )
+    createdAt: datetime
+    finishedAt: Optional[datetime] = None
