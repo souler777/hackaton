@@ -3,5 +3,6 @@ __pycache__/
 *.py[cod]
 .env
 *.db
+*.db-journal
 .pytest_cache/
 .mypy_cache/
