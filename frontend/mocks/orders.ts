@@ -1,4 +1,51 @@
 import type { OrderCard } from '~/types/models'
 
-/** [Dev] — orders feed under expertise; access: open | exclusive-you | locked-by-other */
-export const mockOrders: OrderCard[] = []
+/** [Dev] Phase 1B. taskId is the pain id used by keys. */
+export const mockOrders: OrderCard[] = [
+  {
+    id: 'order-downtime',
+    taskId: 'pain-downtime',
+    title: 'Сократить простой оборудования на 20%',
+    pain: 'Линия встаёт, причину ищут вручную',
+    industry: 'производство',
+    budget: 'FREE',
+    deadline: '1 день',
+    matchPercent: 94,
+    access: 'open',
+  },
+  {
+    id: 'order-quality',
+    taskId: 'pain-quality',
+    title: 'Автоматизировать контроль качества поставок',
+    pain: 'Брак замечают слишком поздно',
+    industry: 'логистика',
+    budget: '180 000 ₽',
+    deadline: '2 недели',
+    matchPercent: 91,
+    access: 'open',
+  },
+  {
+    id: 'order-churn',
+    taskId: 'pain-churn',
+    title: 'Прогнозировать отток клиентов за 30 дней',
+    pain: 'Подписка уходит без раннего сигнала',
+    industry: 'подписки',
+    budget: '240 000 ₽',
+    deadline: '3 недели',
+    matchPercent: 87,
+    access: 'locked-by-other',
+    keyHolderId: 'dev-3',
+  },
+  {
+    id: 'order-claims',
+    taskId: 'pain-claims',
+    title: 'Автоматизация обработки заявок',
+    pain: 'Заявки разбирают вручную',
+    industry: 'сервис',
+    budget: 'ключ',
+    deadline: '18 дней',
+    matchPercent: 88,
+    access: 'exclusive-you',
+    keyHolderId: 'dev-1',
+  },
+]
