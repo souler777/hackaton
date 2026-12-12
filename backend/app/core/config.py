@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     JWT_ACCESS_TTL_MINUTES: int = 60
     JWT_REFRESH_TTL_DAYS: int = 30
 
-    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
+    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000,https://keyru.vercel.app"
 
     # Magic link sign-in (passwordless registration and login)
     MAGIC_LINK_URL: str = "http://localhost:3000/auth/magic"  # frontend page that receives ?token=
