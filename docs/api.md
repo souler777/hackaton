@@ -125,7 +125,30 @@ AFK: нет `touch` ~5 дней по эксклюзивным заказам →
 | GET | `/notifications` | `{ id, type, text, read, createdAt }[]` |
 | POST | `/notifications/{id}/read` | 204 |
 
-Типы (ориентир): `task_expiring`, `silence_warning`, `key_afk_warning`, `key_revoked`, `pilot_awaiting_confirm`, `role_swap_pending`.
+Типы (ориентир): `task_expiring`, `silence_warning`, `key_afk_warning`, `key_revoked`, `pilot_awaiting_confirm`, `role_swap_pending`.  
+Бэк также шлёт: `task_expired`, `task_frozen`, `role_swap_result`, `pilot_started`, `pilot_confirmed`, `pilot_failed`, `key_granted`.
+
+## Как это реализовано на бэке (ветка `back`)
+
+- Принудительная публикация: `POST /tasks/{id}/publish?force=true`; без `force` нереалистичное ТЗ → `400 task_unrealistic`, в `detail` — `aiFlags` и `hints`.
+- `GET /keys?mine=true` — все ключи текущего разработчика вместе с историей (revoked/expired); без `mine` — все активные ключи.
+- Публичный `GET /developers/{id}` работает и без токена.
+
+Коды ошибок (`code` в теле ответа):
+
+| HTTP | code | Когда |
+|------|------|-------|
+| 400 | `task_unrealistic` | publish без `force` |
+| 401 | `not_authenticated`, `invalid_token`, `invalid_credentials`, `invalid_refresh_token` | авторизация |
+| 403 | `role_required`, `not_task_owner`, `role_mismatch`, `not_key_holder`, `not_pilot_developer`, `not_pilot_participant`, `not_role_swap_participant`, `task_not_visible` | чужая роль / объект |
+| 404 | `task_not_found`, `pilot_not_found`, `key_not_found`, `developer_not_found`, `proof_not_found`, `role_swap_not_found`, `notification_not_found` | нет объекта |
+| 409 | `pain_locked` | чужой активный ключ на `(painId, industry)` |
+| 409 | `role_swap_required` | пилот без пройденной рокировки |
+| 409 | `email_taken`, `role_locked`, `task_locked`, `task_not_draft`, `task_not_open`, `task_not_frozen`, `task_not_freezable`, `pilot_not_active`, `pilot_not_awaiting_confirm`, `pilot_closed`, `role_swap_closed`, `key_inactive` | неверный статус |
+| 413 | `file_too_large` | upload > 2 МБ |
+| 422 | `validation_error` | тело запроса не по схеме |
+
+Подробности и пробелы контракта: [backend/README.md](../backend/README.md).
 
 ## CORS / фронт
 
