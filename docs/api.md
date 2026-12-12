@@ -15,9 +15,13 @@ Content-Type: `application/json`
 |--------|------|--------------|----------|
 | POST | `/auth/register` | `{ email, password, displayName }` | `{ user, accessToken, refreshToken }` |
 | POST | `/auth/login` | `{ email, password }` | то же |
+| POST | `/auth/magic-link` | `{ email, displayName? }` — письмо со ссылкой для регистрации/входа | `202 { sent, expiresInMinutes, devLink? }` |
+| POST | `/auth/magic-link/verify` | `{ token }` из ссылки | `{ user, accessToken, refreshToken }` |
 | POST | `/auth/refresh` | `{ refreshToken }` | `{ accessToken, refreshToken }` |
 | GET | `/auth/me` | — | `User` |
-| PATCH | `/auth/me/onboarding` | `{ role, workFormat, companyVerified? }` | `User` |
+| PATCH | `/auth/me/onboarding` | `{ role, workFormat?, companyVerified? }` — тип аккаунта можно сохранить отдельно | `User` |
+
+**Регистрация по magic link.** Пользователь вводит email → `POST /auth/magic-link` → письмо со ссылкой `MAGIC_LINK_URL?token=…` (15 минут, одноразовая, работает только последняя, до 5 писем в час) → страница фронта отправляет `POST /auth/magic-link/verify {token}` → токены. Новый email создаёт аккаунт без пароля с `role: null` → экран выбора типа аккаунта: разработчик или работодатель (`PATCH /auth/me/onboarding {role}`), затем формат работы. Существующий email просто входит. Без SMTP на сервере ссылка приходит в `devLink` (тестовый режим).
 
 ## Tasks (entrepreneur)
 
@@ -139,7 +143,10 @@ AFK: нет `touch` ~5 дней по эксклюзивным заказам →
 | HTTP | code | Когда |
 |------|------|-------|
 | 400 | `task_unrealistic` | publish без `force` |
+| 400 | `magic_link_invalid`, `magic_link_used`, `magic_link_expired` | ссылка из письма не подходит |
 | 401 | `not_authenticated`, `invalid_token`, `invalid_credentials`, `invalid_refresh_token` | авторизация |
+| 429 | `too_many_requests` | больше 5 писем в час на один email |
+| 502 / 503 | `email_send_failed` / `email_not_configured` | письмо не ушло / почта не настроена |
 | 403 | `role_required`, `not_task_owner`, `role_mismatch`, `not_key_holder`, `not_pilot_developer`, `not_pilot_participant`, `not_role_swap_participant`, `task_not_visible` | чужая роль / объект |
 | 404 | `task_not_found`, `pilot_not_found`, `key_not_found`, `developer_not_found`, `proof_not_found`, `role_swap_not_found`, `notification_not_found` | нет объекта |
 | 409 | `pain_locked` | чужой активный ключ на `(painId, industry)` |

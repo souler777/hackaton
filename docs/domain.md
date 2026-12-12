@@ -78,7 +78,7 @@
 
 ## Сквозной happy-path
 
-1. Entrepreneur: register → role → format → (gosuslugi) → создать Task (upload или roadmap) → AI-вердикт → publish.
+1. Entrepreneur: email → письмо с magic link → переход по ссылке → выбор типа аккаунта (role) → format → (gosuslugi) → создать Task (upload или roadmap) → AI-вердикт → publish.
 2. Backend: AI-флаги на ТЗ; matching → список DeveloperProfile по evidence.
 3. Entrepreneur: смотрит `/developers/{id}`, инициирует связку.
 4. Обе стороны проходят **рокировку** → старт Pilot с KPI из Task.

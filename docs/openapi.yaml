@@ -54,6 +54,54 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
+  /auth/magic-link:
+    post:
+      tags: [auth]
+      security: []
+      summary: Registration / sign-in step 1 — email a one-time link
+      description: >
+        Письмо со ссылкой MAGIC_LINK_URL?token=... (15 минут, одноразовая, работает только последняя).
+        Ответ одинаковый для нового и существующего email. Без SMTP на сервере ссылка приходит в devLink (тестовый режим).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MagicLinkRequest'
+      responses:
+        '202':
+          description: Accepted, letter sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MagicLinkSent'
+        '429':
+          description: too_many_requests (больше 5 писем в час на адрес)
+        '502':
+          description: email_send_failed
+  /auth/magic-link/verify:
+    post:
+      tags: [auth]
+      security: []
+      summary: Registration / sign-in step 2 — token from the link → tokens
+      description: >
+        Новый email → аккаунт без пароля с role = null: фронт показывает выбор типа аккаунта
+        (PATCH /auth/me/onboarding). Существующий email → обычный вход.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MagicLinkVerify'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: magic_link_invalid | magic_link_used | magic_link_expired
   /auth/refresh:
     post:
       tags: [auth]
@@ -812,9 +860,30 @@ components:
           properties:
             user:
               $ref: '#/components/schemas/User'
+    MagicLinkRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+        displayName: { type: string }
+    MagicLinkSent:
+      type: object
+      required: [sent, expiresInMinutes]
+      properties:
+        sent: { type: boolean }
+        expiresInMinutes: { type: integer }
+        devLink:
+          type: string
+          description: Только когда на сервере не настроен SMTP (тестовый режим)
+    MagicLinkVerify:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
     OnboardingPatch:
       type: object
-      required: [role, workFormat]
+      description: Тип аккаунта (role) можно сохранить отдельно; workFormat — следующим шагом.
+      required: [role]
       properties:
         role: { $ref: '#/components/schemas/UserRole' }
         workFormat: { $ref: '#/components/schemas/WorkFormat' }
