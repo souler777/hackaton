@@ -5,7 +5,7 @@ export default defineNuxtConfig({
   // Every screen behind the landing is per-user data with tokens in localStorage — render on the client.
   ssr: false,
   modules: ['@pinia/nuxt'],
-  css: ['~/assets/css/main.css'],
+  css: ['~/assets/css/fonts.css', '~/assets/css/main.css'],
   runtimeConfig: {
     public: {
       // Override with NUXT_PUBLIC_API_BASE (e.g. http://localhost:8000/api/v1 for a local backend).
@@ -27,12 +27,9 @@ export default defineNuxtConfig({
         },
       ],
       link: [
-        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-        { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
-        {
-          rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@400;500;600;700&display=swap',
-        },
+        // fonts are self-hosted (assets/css/fonts.css): no third-party request, works on a slow network
+        { rel: 'preload', href: '/fonts/unbounded-cyrillic-2.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
+        { rel: 'preload', href: '/fonts/manrope-cyrillic-0.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
       ],
     },
   },
