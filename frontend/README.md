@@ -12,4 +12,4 @@ npm run dev
 
 Пока бэк не подключён — данные из `mocks/`. Типы в `types/models.ts` = схемы OpenAPI.
 
-Владение папками: `docs/architecture.md`.
+Фазы и владение папками: [`docs/frontend-phases.md`](../docs/frontend-phases.md).

@@ -42,12 +42,13 @@ uvicorn app.main:app --reload --port 8000
 
 ## Документация
 
-Всё нужное для связки сторон — в `docs/` (4 файла):
-
-1. [docs/architecture.md](docs/architecture.md) — структура репо, ветки, владение папками, сущности
+1. [docs/architecture.md](docs/architecture.md) — структура репо, ветки, владение, env
 2. [docs/domain.md](docs/domain.md) — роли, сценарии, ключ на боль, статусы
-3. [docs/api.md](docs/api.md) — REST-контракт, ошибки, auth
+3. [docs/api.md](docs/api.md) — REST-контракт
 4. [docs/openapi.yaml](docs/openapi.yaml) — OpenAPI 3 (Swagger)
+5. [docs/frontend-phases.md](docs/frontend-phases.md) — **фазы фронта 0 / 1A / 1B / 2 / 3 и ownership папок**
+
+Фронтендерам начинать с `docs/frontend-phases.md` + ветка `front`.
 
 ## Коммиты
 

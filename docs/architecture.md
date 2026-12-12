@@ -9,7 +9,8 @@
 │   ├── architecture.md   # этот файл
 │   ├── domain.md
 │   ├── api.md
-│   └── openapi.yaml
+│   ├── openapi.yaml
+│   └── frontend-phases.md  # фазы фронта + ownership
 ├── frontend/             # ветка front
 │   ├── pages/
 │   ├── layouts/
@@ -38,12 +39,14 @@
 
 На хакатоне допустимы in-memory / SQLite вместо Postgres, если схема совпадает с `docs/api.md`.
 
-## Frontend ownership (чтобы не мешать друг другу)
+## Frontend ownership
+
+Кратко — таблица ниже. **Полные фазы 0 / 1A / 1B / 2 / 3 и порядок коммитов:** [frontend-phases.md](./frontend-phases.md).
 
 | Зона | Владелец |
 |------|----------|
-| `pages/auth`, `onboarding`, `entrepreneur/**` | Customer |
-| `pages/developer/**`, `pages/developers/**` | Dev |
+| `pages/auth`, `onboarding`, `entrepreneur/**` | Customer (elusive666999) |
+| `pages/developer/**`, `pages/developers/**` | Dev (souler777) |
 | `components/domain/task`, `match` | Customer |
 | `components/domain/expertise`, `keys`, `proof` | Dev |
 | `stores/auth`, `stores/tasks` | Customer пишет; Dev читает auth |
