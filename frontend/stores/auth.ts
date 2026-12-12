@@ -1,39 +1,143 @@
-import { defineStore } from 'pinia'
-import type { UserRole, WorkFormat } from '~/types/models'
+import { defineStore, getActivePinia } from 'pinia'
+import type { AuthResponse, MagicLinkSent, User, UserRole, WorkFormat } from '~/types/models'
 
-/**
- * [Customer] writes during onboarding.
- * [Dev] read-only.
- */
+const STORAGE_KEY = 'splav-auth'
+
+type Saved = { accessToken: string; refreshToken: string; user: User | null }
+
+function load(): Saved | null {
+  if (!import.meta.client) return null
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw ? (JSON.parse(raw) as Saved) : null
+  } catch {
+    return null
+  }
+}
+
+/** Session: JWT pair + current user. Source of truth is GET /auth/me. */
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    role: null as UserRole | null,
-    workFormat: null as WorkFormat | null,
-    companyVerified: false,
-    displayName: '' as string,
+    accessToken: '',
+    refreshToken: '',
+    user: null as User | null,
+    /** role picked on /onboarding/role, sent to the server together with the format */
+    pendingRole: null as UserRole | null,
+    ready: false,
   }),
   getters: {
-    isEntrepreneur: (s) => s.role === 'entrepreneur',
-    isDeveloper: (s) => s.role === 'developer',
+    isAuthenticated: (s) => Boolean(s.accessToken && s.user),
+    role: (s) => s.user?.role ?? null,
+    workFormat: (s) => s.user?.workFormat ?? null,
+    companyVerified: (s) => Boolean(s.user?.companyVerified),
+    displayName: (s) => s.user?.displayName || s.user?.email?.split('@')[0] || '',
+    email: (s) => s.user?.email || '',
+    /** a person's first name, or the whole company name («Северная линия») */
+    firstName(): string {
+      if (isCompanyName(this.displayName)) return personName(this.displayName)
+      return (this.displayName || '').split(/\s+/)[0] || ''
+    },
+    initials(): string {
+      return initialsOf(this.displayName || 'К')
+    },
+    onboardingDone: (s) => {
+      const u = s.user
+      return Boolean(u?.role && u.workFormat && (u.workFormat === 'solo' || u.companyVerified))
+    },
+    homePath(): string {
+      if (!this.isAuthenticated) return '/auth/login'
+      if (!this.onboardingDone) return this.nextOnboardingStep
+      return this.role === 'developer' ? '/developer' : '/entrepreneur'
+    },
+    nextOnboardingStep: (s) => {
+      const u = s.user
+      if (!u?.role) return '/onboarding/role'
+      if (!u.workFormat) return '/onboarding/format'
+      if (u.workFormat === 'company' && !u.companyVerified) return '/onboarding/gosuslugi'
+      return '/onboarding/done'
+    },
   },
   actions: {
-    setRole(role: UserRole) {
-      this.role = role
+    hydrate() {
+      const saved = load()
+      if (saved) {
+        this.accessToken = saved.accessToken
+        this.refreshToken = saved.refreshToken
+        this.user = saved.user
+      }
     },
-    setWorkFormat(format: WorkFormat) {
-      this.workFormat = format
+    persist() {
+      if (!import.meta.client) return
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ accessToken: this.accessToken, refreshToken: this.refreshToken, user: this.user }),
+      )
     },
-    setVerified(value: boolean) {
-      this.companyVerified = value
+    applySession(res: AuthResponse) {
+      this.accessToken = res.accessToken
+      this.refreshToken = res.refreshToken
+      this.user = res.user
+      this.persist()
     },
-    setDisplayName(name: string) {
-      this.displayName = name
+    async login(email: string, password: string) {
+      this.applySession(await api<AuthResponse>('/auth/login', { method: 'POST', body: { email, password }, auth: false }))
     },
-    reset() {
-      this.role = null
-      this.workFormat = null
-      this.companyVerified = false
-      this.displayName = ''
+    async register(email: string, password: string, displayName: string) {
+      this.applySession(
+        await api<AuthResponse>('/auth/register', {
+          method: 'POST',
+          body: { email, password, displayName: displayName || email.split('@')[0] },
+          auth: false,
+        }),
+      )
+    },
+    requestMagicLink(email: string, displayName?: string) {
+      return api<MagicLinkSent>('/auth/magic-link', {
+        method: 'POST',
+        body: { email, displayName: displayName || null },
+        auth: false,
+      })
+    },
+    async verifyMagicLink(token: string) {
+      this.applySession(await api<AuthResponse>('/auth/magic-link/verify', { method: 'POST', body: { token }, auth: false }))
+    },
+    async refresh(): Promise<boolean> {
+      if (!this.refreshToken) return false
+      try {
+        const pair = await $fetch<{ accessToken: string; refreshToken: string }>('/auth/refresh', {
+          baseURL: useRuntimeConfig().public.apiBase as string,
+          method: 'POST',
+          body: { refreshToken: this.refreshToken },
+        })
+        this.accessToken = pair.accessToken
+        this.refreshToken = pair.refreshToken
+        this.persist()
+        return true
+      } catch {
+        return false
+      }
+    },
+    async fetchMe() {
+      if (!this.accessToken) return null
+      this.user = await api<User>('/auth/me')
+      this.persist()
+      return this.user
+    },
+    async saveOnboarding(patch: { role: UserRole; workFormat?: WorkFormat | null; companyVerified?: boolean | null }) {
+      this.user = await api<User>('/auth/me/onboarding', { method: 'PATCH', body: patch })
+      this.pendingRole = null
+      this.persist()
+      return this.user
+    },
+    logout() {
+      this.accessToken = ''
+      this.refreshToken = ''
+      this.user = null
+      this.pendingRole = null
+      if (import.meta.client) localStorage.removeItem(STORAGE_KEY)
+      // drop cached data of the previous account
+      const stores = (getActivePinia() as any)?._s as Map<string, { $reset?: () => void }> | undefined
+      for (const id of ['tasks', 'developer', 'keys', 'pilots', 'notifications']) stores?.get(id)?.$reset?.()
     },
   },
 })

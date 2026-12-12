@@ -1,31 +1,42 @@
 import { defineStore } from 'pinia'
-import type { Key, Pilot } from '~/types/models'
-import { mockKeys } from '~/mocks/keys'
-import { mockPilots } from '~/mocks/pilots'
+import type { Key } from '~/types/models'
 
-/**
- * [Dev] owns this store.
- * [Customer] may call grantFromPilot after KPI confirm (shared Pilot+Key contract).
- */
+/** Keys on pain: granted only by the server on pilot confirm (14 days, cannot be bought or transferred). */
 export const useKeysStore = defineStore('keys', {
   state: () => ({
-    keys: [...mockKeys] as Key[],
-    pilots: [...mockPilots] as Pilot[],
+    mine: [] as Key[],
+    /** map of all active keys (GET /keys) — for public profiles */
+    active: [] as Key[],
+    loaded: false,
   }),
   getters: {
-    activeFor: (s) => (developerId: string) =>
-      s.keys.filter((k) => k.holderDeveloperId === developerId && !k.revoked && k.daysLeft > 0),
-    byPain: (s) => (painId: string) =>
-      s.keys.find((k) => k.painId === painId && !k.revoked && k.daysLeft > 0),
+    myActive: (s) => s.mine.filter((k) => !k.revoked && k.daysLeft > 0),
+    myHistory: (s) => s.mine.filter((k) => k.revoked || k.daysLeft <= 0),
+    activeFor: (s) => (developerId: string) => s.active.filter((k) => k.holderDeveloperId === developerId),
   },
   actions: {
-    /** Called when entrepreneur confirms pilot KPI → grants 30-day key on that pain. */
-    grantFromPilot(_pilotId: string) {
-      // Phase 1B / demo glue
+    async fetchMine() {
+      this.mine = await api<Key[]>('/keys/me')
+      this.loaded = true
+      return this.mine
     },
-    revoke(keyId: string) {
-      const key = this.keys.find((k) => k.id === keyId)
-      if (key) key.revoked = true
+    async fetchActive() {
+      this.active = await api<Key[]>('/keys')
+      return this.active
+    },
+    replace(key: Key) {
+      const i = this.mine.findIndex((k) => k.id === key.id)
+      if (i >= 0) this.mine[i] = key
+    },
+    async touch(id: string) {
+      const key = await api<Key>(`/keys/${id}/touch`, { method: 'POST' })
+      this.replace(key)
+      return key
+    },
+    async revoke(id: string) {
+      const key = await api<Key>(`/keys/${id}/revoke`, { method: 'POST' })
+      this.replace(key)
+      return key
     },
   },
 })

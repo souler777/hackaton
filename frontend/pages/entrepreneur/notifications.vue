@@ -1,10 +1,8 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'entrepreneur' })
+useHead({ title: 'Уведомления — Ключ' })
 </script>
 
 <template>
-  <div class="wireframe">
-    <h1>Уведомления</h1>
-    <p class="muted">Placeholder. Phase 0.</p>
-  </div>
+  <DomainNotifications role="entrepreneur" />
 </template>

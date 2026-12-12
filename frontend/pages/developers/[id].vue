@@ -1,17 +1,176 @@
 <script setup lang="ts">
-definePageMeta({ layout: 'default' })
+import type { CodeReview, DeveloperProfile, Key } from '~/types/models'
+
+/** Public developer profile (Figma «Максим Ветров»): open to anyone, CTA for the entrepreneur from a task. */
 const route = useRoute()
+const auth = useAuthStore()
+const dev = useDeveloperStore()
+const tasks = useTasksStore()
+const toast = useToast()
+
+setPageLayout(auth.role === 'entrepreneur' && auth.onboardingDone ? 'entrepreneur' : auth.role === 'developer' && auth.onboardingDone ? 'developer' : 'default')
+
+const id = computed(() => String(route.params.id))
+const taskId = computed(() => (typeof route.query.taskId === 'string' ? route.query.taskId : ''))
+const person = ref<DeveloperProfile | null>(null)
+const reviews = ref<CodeReview[]>([])
+const keys = ref<Key[]>([])
+const loading = ref(true)
+const inviting = ref(false)
+
+useHead({ title: () => `${person.value?.name || 'Разработчик'} — Ключ` })
+
+onMounted(async () => {
+  try {
+    person.value = await dev.profile(id.value, true)
+    reviews.value = await dev.publicReviews(id.value).catch(() => [])
+    if (auth.isAuthenticated) keys.value = (await api<Key[]>('/keys').catch(() => [])).filter((k) => k.holderDeveloperId === id.value)
+  } catch (e) {
+    toast.error(e)
+  } finally {
+    loading.value = false
+  }
+})
+
+const cats = computed(() => [...(person.value?.categories || [])].sort((a, b) => b.score - a.score))
+const rating = computed(() => (cats.value.length ? Math.round(cats.value.reduce((a, c) => a + c.score, 0) / cats.value.length) : 0))
+const key = computed(() => keys.value[0])
+const best = computed(() => reviews.value.filter((r) => r.status === 'done').sort((a, b) => (b.overallScore ?? 0) - (a.overallScore ?? 0))[0])
+/** «−43% времени обработки» → big «−43%» + rest; a text effect stays text */
+const effect = computed(() => {
+  const text = key.value?.confirmedEffect || ''
+  const m = text.match(/^\s*([−+-]?\d+(?:[.,]\d+)?\s*%?)\s*(.*)$/)
+  return m ? { figure: m[1].replace(/\s+/g, ''), rest: m[2] } : { figure: '', rest: text }
+})
+const canInvite = computed(() => auth.role === 'entrepreneur' && !!taskId.value)
+
+async function invite() {
+  inviting.value = true
+  try {
+    const swap = await tasks.startRoleSwap(taskId.value, id.value)
+    navigateTo(`/entrepreneur/swaps/${swap.id}`)
+  } catch (e) {
+    toast.error(e)
+  } finally {
+    inviting.value = false
+  }
+}
 </script>
 
 <template>
-  <div class="wireframe">
-    <h1>Публичный профиль разработчика</h1>
-    <p class="muted">id: {{ route.params.id }}</p>
-    <p class="muted">
-      То, что видит заказчик: категории, кейсы, ключи (если есть). [Dev] Phase 1B.
-    </p>
-    <p>
-      <NuxtLink to="/entrepreneur/developers">← к списку у заказчика</NuxtLink>
-    </p>
+  <div :class="{ container: !auth.isAuthenticated }">
+    <header v-if="!auth.isAuthenticated" class="row row--between" style="padding: 20px 0">
+      <UiLogo />
+      <NuxtLink to="/auth/register" class="btn btn--sm">Регистрация</NuxtLink>
+    </header>
+
+    <div class="page">
+      <UiSkeleton v-if="loading" :rows="3" :height="180" />
+      <UiEmpty v-else-if="!person" title="Профиль не найден" icon="user" />
+
+      <template v-else>
+        <div class="pp">
+          <div class="card card--dark pp__ava"><span>{{ initialsOf(person.name) }}</span></div>
+          <section class="card card--hero">
+            <div class="card__top">
+              <p class="eyebrow">{{ person.proofIds.length ? 'Профиль подтверждён' : 'Профиль разработчика' }}</p>
+              <span class="card__icon"><UiIcon name="shield" :size="22" /></span>
+            </div>
+            <h1 class="display display--md title-in">
+              <span v-for="(part, i) in person.name.split(' ').slice(0, 2)" :key="i"><span>{{ part }}</span></span>
+            </h1>
+            <p class="lead">
+              {{ person.company || 'Самостоятельно' }} · {{ person.proofIds.length }}
+              {{ plural(person.proofIds.length, ['доказательство', 'доказательства', 'доказательств']) }}
+            </p>
+          </section>
+          <UiStatTile :value="rating" label="Рейтинг платформы" tone="blue" />
+        </div>
+
+        <div class="grid-3">
+          <section v-reveal class="card">
+            <div class="card__top">
+              <p class="eyebrow eyebrow--accent">Экспертиза / {{ String(cats.length).padStart(2, '0') }}</p>
+              <span class="card__icon"><UiIcon name="check" /></span>
+            </div>
+            <div v-for="c in cats.slice(0, 3)" :key="c.id" style="margin-bottom: 16px">
+              <h3 class="h3">{{ c.name }}</h3>
+              <div class="bar" style="margin: 8px 0"><span :style="{ width: `${c.score}%` }" /></div>
+              <p class="caps" style="margin: 0; font-size: 10px">{{ VERDICT[c.verdict] }} · {{ Math.round(c.score) }}/100</p>
+            </div>
+            <p v-if="!cats.length" class="muted">Компетенции появятся после проверки доказательств.</p>
+          </section>
+
+          <section v-reveal="1" class="card card--blue tile">
+            <p class="eyebrow">{{ key ? `Активный ключ · № K-${key.id.slice(-4).toUpperCase()}` : 'Ключ' }}</p>
+            <UiIcon name="key" :size="58" style="stroke-width: 2.4" />
+            <template v-if="key">
+              <p class="caps" style="margin: 0">{{ key.painLabel }}</p>
+              <UiCountdown :to="key.expiresAt" compact />
+            </template>
+            <p v-else style="margin: 0">Активных ключей нет — ключ свободен.</p>
+          </section>
+
+          <section v-reveal="2" class="card card--dark tile">
+            <div class="card__top">
+              <p class="eyebrow">{{ key ? 'Подтверждённый эффект' : 'Проверка кода' }}</p>
+              <UiIcon name="chart" />
+            </div>
+            <template v-if="key">
+              <span v-if="effect.figure" class="big-num" style="font-size: clamp(40px, 4vw, 64px)">{{ effect.figure }}</span>
+              <p style="margin: 0; font-family: var(--font-display); font-size: 19px; line-height: 1.2; letter-spacing: -0.04em">
+                {{ effect.rest }}
+              </p>
+              <p class="caps muted" style="margin: 0">{{ key.industry }}</p>
+            </template>
+            <template v-else-if="best">
+              <span class="big-num"><UiCountUp :value="best.overallScore ?? 0" /></span>
+              <p class="caps" style="margin: 0">{{ LEVEL[best.level || ''] }} · {{ best.name }}</p>
+            </template>
+            <p v-else class="muted" style="margin: 0">Код ещё не проверялся.</p>
+          </section>
+        </div>
+
+        <button v-if="canInvite" type="button" class="cta-bar" :class="{ 'is-loading': inviting }" @click="invite">
+          <span>Предложить пилот</span>
+          <span class="cta-bar__mid">Начнём с рокировки ролей</span>
+          <UiIcon name="arrow" :size="22" class="cta-bar__arrow" />
+        </button>
+        <NuxtLink v-else-if="auth.role === 'entrepreneur'" to="/entrepreneur/developers" class="cta-bar">
+          <span>К подборке по задаче</span>
+          <span class="cta-bar__mid">Пилот предлагается из задачи</span>
+          <UiIcon name="arrow" :size="22" class="cta-bar__arrow" />
+        </NuxtLink>
+      </template>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.pp {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) 200px;
+  gap: 14px;
+}
+
+.pp__ava {
+  border-radius: var(--r-lg);
+}
+
+.pp__ava span {
+  font-family: var(--font-display);
+  font-size: 72px;
+  font-weight: 600;
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+@media (max-width: 900px) {
+  .pp {
+    grid-template-columns: 1fr;
+  }
+  .pp__ava {
+    display: none;
+  }
+}
+</style>

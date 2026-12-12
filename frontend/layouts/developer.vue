@@ -1,38 +1,39 @@
+<script setup lang="ts">
+import type { NavItem } from '~/types/ui'
+
+const notifications = useNotificationsStore()
+
+const items = computed<NavItem[]>(() => [
+  { to: '/developer', label: 'Кабинет', exact: true },
+  { to: '/developer/orders', label: 'Заказы' },
+  { to: '/developer/categories', label: 'Мои категории' },
+  { to: '/developer/keys', label: 'Ключи' },
+  { to: '/developer/pilots', label: 'Пилоты' },
+  { to: '/developer/profile', label: 'Профиль' },
+])
+
+onMounted(() => notifications.startPolling())
+onBeforeUnmount(() => notifications.stopPolling())
+</script>
+
 <template>
-  <div>
-    <header class="app-header">
-      <NuxtLink to="/developer/orders" class="app-header__brand">Код внедрения</NuxtLink>
-      <nav class="app-header__nav">
-        <NuxtLink to="/developer/orders">Заказы</NuxtLink>
-        <NuxtLink to="/developer/categories">Мои категории</NuxtLink>
-        <NuxtLink to="/developer/keys">Ключи</NuxtLink>
-        <NuxtLink to="/developer/pilots">Пилоты</NuxtLink>
-        <NuxtLink to="/developer/notifications">
-          Уведомления
-          <span v-if="badge > 0" class="badge">{{ badge }}</span>
-        </NuxtLink>
-        <NuxtLink to="/developer/profile">Профиль</NuxtLink>
-      </nav>
-    </header>
-    <main class="app-main">
+  <div class="shell">
+    <AppNav :items="items" home="/developer" />
+    <main class="container shell__main">
       <slot />
     </main>
+    <AppFooter home="/developer" />
   </div>
 </template>
 
-<script setup lang="ts">
-/** Phase 0 stub badge — Phase 1B may wire real notifications */
-const badge = ref(0)
-</script>
-
 <style scoped>
-.badge {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--color-accent);
-  color: #fff;
-  font-size: 12px;
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.shell__main {
+  flex: 1;
 }
 </style>

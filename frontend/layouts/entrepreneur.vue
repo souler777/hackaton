@@ -1,17 +1,37 @@
+<script setup lang="ts">
+import type { NavItem } from '~/types/ui'
+
+const items: NavItem[] = [
+  { to: '/entrepreneur', label: 'Кабинет', exact: true },
+  { to: '/entrepreneur/tasks', label: 'Мои задачи' },
+  { to: '/entrepreneur/developers', label: 'Разработчики' },
+  { to: '/entrepreneur/pilots', label: 'Пилоты' },
+  { to: '/entrepreneur/profile', label: 'Профиль' },
+]
+
+const notifications = useNotificationsStore()
+onMounted(() => notifications.startPolling())
+onBeforeUnmount(() => notifications.stopPolling())
+</script>
+
 <template>
-  <div>
-    <header class="app-header">
-      <NuxtLink to="/entrepreneur/tasks" class="app-header__brand">Код внедрения</NuxtLink>
-      <nav class="app-header__nav">
-        <NuxtLink to="/entrepreneur/tasks">Мои задачи</NuxtLink>
-        <NuxtLink to="/entrepreneur/developers">Разработчики</NuxtLink>
-        <NuxtLink to="/entrepreneur/pilots">Пилоты</NuxtLink>
-        <NuxtLink to="/entrepreneur/notifications">Уведомления</NuxtLink>
-        <NuxtLink to="/entrepreneur/profile">Профиль</NuxtLink>
-      </nav>
-    </header>
-    <main class="app-main">
+  <div class="shell">
+    <AppNav :items="items" home="/entrepreneur" />
+    <main class="container shell__main">
       <slot />
     </main>
+    <AppFooter home="/entrepreneur" />
   </div>
 </template>
+
+<style scoped>
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.shell__main {
+  flex: 1;
+}
+</style>
