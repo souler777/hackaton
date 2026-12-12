@@ -213,6 +213,35 @@ class CodeReview(Base):
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
+class Chat(Base):
+    """Conversation between the task owner and the pilot's developer. One chat per (task, developer)."""
+
+    __tablename__ = "chats"
+    __table_args__ = (Index("uq_chats_task_developer", "task_id", "developer_id", unique=True),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("chat"))
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    pilot_id: Mapped[str | None] = mapped_column(ForeignKey("pilots.id", ondelete="SET NULL"))
+    entrepreneur_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    developer_id: Mapped[str] = mapped_column(ForeignKey("developer_profiles.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    last_message_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    entrepreneur_read_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    developer_read_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+    __table_args__ = (Index("ix_chat_messages_chat_created", "chat_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("msg"))
+    chat_id: Mapped[str] = mapped_column(ForeignKey("chats.id", ondelete="CASCADE"))
+    sender_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    sender_role: Mapped[str] = mapped_column(String(20))  # entrepreneur | developer | system
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+
+
 class MagicLink(Base):
     """One-time sign-in link. Only the SHA-256 of the token is stored."""
 
@@ -250,6 +279,8 @@ __all__ = [
     "Pilot",
     "Key",
     "CodeReview",
+    "Chat",
+    "ChatMessage",
     "MagicLink",
     "Notification",
 ]

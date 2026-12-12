@@ -239,6 +239,7 @@ class Key(BaseModel):
 class ConfirmPilotResponse(BaseModel):
     pilot: Pilot
     key: Optional[Key] = None
+    chatId: Optional[str] = Field(default=None, description="Чат с разработчиком, открытый после подтверждения")
 
 
 class Notification(BaseModel):
@@ -360,3 +361,45 @@ class CodeReview(BaseModel):
     )
     createdAt: datetime
     finishedAt: Optional[datetime] = None
+
+
+# ---------- chats ----------
+
+ChatSenderRole = Literal["entrepreneur", "developer", "system"]
+
+
+class ChatCreate(BaseModel):
+    pilotId: str = Field(description="Пилот, по которому заказчик открывает чат с разработчиком")
+
+
+class ChatParticipant(BaseModel):
+    id: str = Field(description="entrepreneur: id пользователя; developer: id профиля разработчика")
+    userId: str
+    name: str
+
+
+class ChatMessage(BaseModel):
+    id: str
+    chatId: str
+    senderRole: ChatSenderRole
+    senderUserId: Optional[str] = None
+    text: str
+    createdAt: datetime
+    mine: bool = Field(description="Сообщение текущего пользователя")
+
+
+class ChatMessageCreate(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class Chat(BaseModel):
+    id: str
+    taskId: str
+    taskTitle: str
+    pilotId: Optional[str] = None
+    entrepreneur: ChatParticipant
+    developer: ChatParticipant
+    myRole: Literal["entrepreneur", "developer"]
+    lastMessage: Optional[ChatMessage] = None
+    unreadCount: int
+    createdAt: datetime

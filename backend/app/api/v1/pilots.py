@@ -10,6 +10,7 @@ from app.core import clock
 from app.core.errors import conflict, forbidden, not_found
 from app.schemas import convert
 from app.schemas.models import ConfirmPilotResponse, Pilot, PilotCreate, UserRole
+from app.services import chats
 from app.services import keys as key_rules
 from app.services.notifications import notify, notify_developer
 
@@ -118,7 +119,9 @@ async def confirm_pilot(id: str, user: Entrepreneur, session: Session):
     task.status = "done"
     await session.flush()
     await notify_developer(session, pilot.developer_id, "pilot_confirmed", f"Заказчик подтвердил KPI пилота «{task.title}».")
-    return ConfirmPilotResponse(pilot=convert.pilot(pilot), key=convert.key(key) if key else None)
+    # «Понравился пилот → в чат»: the confirm opens (or reuses) the chat with the developer.
+    chat, _ = await chats.open_for_pilot(session, pilot, task, opened_by="confirm")
+    return ConfirmPilotResponse(pilot=convert.pilot(pilot), key=convert.key(key) if key else None, chatId=chat.id)
 
 
 @router.post("/pilots/{id}/fail", response_model=Pilot)
