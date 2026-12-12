@@ -13,3 +13,9 @@ npm run dev
 Пока бэк не подключён — данные из `mocks/`. Типы в `types/models.ts` = схемы OpenAPI.
 
 Фазы и владение папками: [`docs/frontend-phases.md`](../docs/frontend-phases.md).
+
+## Фаза 1B
+
+Экраны разработчика сверстаны по [Figma](https://www.figma.com/design/ylHPBBNlaYuEtBDwKntuGI/Untitled): кабинет, доказательства, компетенции, лента заказов (`open` / `exclusive-you` / `locked-by-other`), ключи, пилоты, публичный `/developers/[id]`, уведомления с бейджем.
+
+Папки заказчика (`pages/auth`, `pages/onboarding`, `pages/entrepreneur`, `components/domain/task`, `components/domain/match`) в этой фазе не меняются. Подтверждение KPI у заказчика вызывает `useKeysStore().grantFromPilot(pilotId)`.
