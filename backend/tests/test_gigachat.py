@@ -49,3 +49,18 @@ def test_failure_falls_back_to_mock(monkeypatch):
     g.has_infron = False
     out = asyncio.run(g.translate("latency 200 ms", "tech_to_business"))
     assert "время ответа системы" in out  # mock glossary answer
+
+
+def test_code_report_normalizes_lists_and_numbering(monkeypatch):
+    answer = {"businessSummary": ["Проект понятный", "Нужны тесты."], "recommendations": ["1. Добавить тесты", "2) Настроить CI", "- Docker"]}
+
+    def handler(request: httpx.Request):
+        if request.url.path.endswith("/oauth"):
+            return httpx.Response(200, json={"access_token": "tok", "expires_at": 4102444800000})
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(answer, ensure_ascii=False)}}]})
+
+    g = _provider(monkeypatch, handler)
+    brief = {"scores": {"level": "junior", "overall": 40, "dimensions": [{"title": "Тесты", "score": 10}]}, "topFindings": [], "readiness": []}
+    out = asyncio.run(g.code_report(brief))
+    assert out["businessSummary"] == "Проект понятный. Нужны тесты."
+    assert out["recommendations"] == ["Добавить тесты", "Настроить CI", "Docker"]

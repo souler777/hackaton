@@ -432,8 +432,13 @@ class InfronAi(MockAi):
             + '\nВерни {"businessSummary": "4-6 предложений для бизнеса", "recommendations": ["5 конкретных шагов для автора проекта"]}',
         )
         if isinstance(data, dict) and data.get("businessSummary"):
-            recs = [str(x) for x in data.get("recommendations", []) if x][:5]
-            return {"businessSummary": str(data["businessSummary"])[:2000], "recommendations": recs or base["recommendations"]}
+            summary = data["businessSummary"]
+            if isinstance(summary, list):  # some models answer with a list of sentences
+                summary = " ".join(str(x).strip().rstrip(".") + "." for x in summary if str(x).strip())
+            recs = data.get("recommendations") or []
+            recs = [re.sub(r"^\s*(?:\d+[.)]|[-•*])\s*", "", str(x)).strip() for x in (recs if isinstance(recs, list) else [recs])]
+            recs = [r for r in recs if r][:5]
+            return {"businessSummary": str(summary).strip()[:2000], "recommendations": recs or base["recommendations"]}
         return base
 
 
