@@ -1,128 +1,189 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'developer' })
-const developer = useDeveloperStore()
-const keys = useKeysStore()
-const active = computed(() => keys.activeFor(developer.meId))
-const history = computed(() => keys.historyFor(developer.meId))
-const states = ['СВОБОДЕН', 'ПОЛУЧЕН', 'АКТИВЕН', 'ОТОБРАН', 'ПЕРЕДАН']
+useHead({ title: 'Ваши ключи — Ключ' })
 
-function stamp(iso: string) {
-  const date = new Date(iso)
-  const dd = String(date.getDate()).padStart(2, '0')
-  const mm = String(date.getMonth() + 1).padStart(2, '0')
-  const yy = String(date.getFullYear()).slice(-2)
-  return `${dd}.${mm}.${yy}`
+const keys = useKeysStore()
+const auth = useAuthStore()
+const toast = useToast()
+const loading = ref(!keys.loaded)
+const revoking = ref('')
+
+onMounted(async () => {
+  try {
+    await keys.fetchMine()
+  } catch (e) {
+    toast.error(e)
+  } finally {
+    loading.value = false
+  }
+})
+
+const active = computed(() => keys.myActive[0])
+const LIFECYCLE = [
+  { icon: 'key', label: 'Свободен' },
+  { icon: 'check', label: 'Получен' },
+  { icon: 'key', label: 'Активен' },
+  { icon: 'lock', label: 'Отобран' },
+  { icon: 'clock', label: 'Истёк' },
+]
+const lifeIndex = computed(() => (active.value ? 2 : keys.myHistory.length ? 3 : 0))
+
+async function revoke(id: string) {
+  revoking.value = id
+  try {
+    await keys.revoke(id)
+    toast.info('Ключ отозван — похожие заказы снова открыты для всех')
+  } catch (e) {
+    toast.error(e)
+  } finally {
+    revoking.value = ''
+  }
 }
 </script>
 
 <template>
-  <section class="keys-page">
-    <div class="section-head">
-      <div>
-        <div class="eyebrow">ONE KEY PER PAIN™</div>
-        <h1>Ваши ключи.</h1>
-      </div>
-      <p>Один подтверждённый результат.<br />Одна категория. Один владелец.</p>
-    </div>
+  <div class="page">
+    <UiHero eyebrow="One key per pain™" :title="'Ваши ключи.'" sub="Ключ за результат: один владелец на боль. Нельзя купить или передать — только заработать пилотом." icon="key" />
 
-    <article v-for="key in active" :key="key.id" class="active-key">
-      <div class="key-visual">
-        <UiPixelIcon name="key" :size="150" />
-        <span>{{ key.id.toUpperCase() }}</span>
-      </div>
-      <div class="key-info">
-        <span class="status success">АКТИВЕН</span>
-        <h2>{{ key.painLabel }}</h2>
-        <p>{{ key.industry.toUpperCase() }} / ПОДТВЕРЖДЁННЫЙ ПИЛОТ</p>
-        <div class="confirmed">
-          <span>ПОДТВЕРЖДЁННЫЙ ЭФФЕКТ</span>
-          <b>{{ key.confirmedEffect }}</b>
-          <small>РЕЗУЛЬТАТ ПИЛОТА</small>
+    <UiSkeleton v-if="loading" :rows="2" :height="200" />
+    <template v-else>
+      <section v-if="active" class="card card--blue card--hero kb">
+        <div class="kb__tile">
+          <UiIcon name="key" :size="84" class="kb__ico" />
+          <span class="caps">K—{{ active.id.slice(-4).toUpperCase() }}</span>
         </div>
-        <button class="revoke-key" type="button" @click="keys.revoke(key.id)">ОТОЗВАТЬ КЛЮЧ</button>
-      </div>
-      <div class="key-timer">
-        <span>ОСТАЛОСЬ</span>
-        <b>{{ key.daysLeft }}</b>
-        <small>ДНЕЙ</small>
-        <strong>до {{ stamp(key.expiresAt) }}</strong>
-        <i>ДОСТУП К КАТЕГОРИИ АКТИВЕН</i>
-      </div>
-    </article>
+        <div>
+          <p class="eyebrow">Активен</p>
+          <h2 class="display display--md">{{ active.painLabel }}</h2>
+          <p class="caps" style="margin: 16px 0 4px; opacity: 0.85">{{ active.industry }}</p>
+          <p class="caps" style="margin: 0 0 4px; opacity: 0.85">Подтверждённый эффект</p>
+          <p class="caps" style="margin: 0; font-size: 18px">{{ active.confirmedEffect }}</p>
+        </div>
+        <div class="kb__timer">
+          <div class="row row--between">
+            <p class="caps muted" style="margin: 0">Осталось</p>
+            <UiIcon name="clock" class="text-accent" />
+          </div>
+          <UiCountdown :to="active.expiresAt" />
+          <p class="small muted" style="margin: 8px 0 0">
+            {{ active.lastOrderTouchAt ? `Последний заход в заказ ${timeAgo(active.lastOrderTouchAt)}` : 'Открывайте эксклюзивные заказы, иначе ключ отзовут' }}
+          </p>
+          <button type="button" class="btn btn--danger btn--sm" style="margin-top: 12px" :class="{ 'is-loading': revoking === active.id }" @click="revoke(active.id)">
+            Отказаться
+          </button>
+        </div>
+      </section>
+      <UiEmpty v-else title="Ключей нет" text="Закройте пилот по KPI — заказчик подтвердит результат, и вы получите ключ на эту боль на 14 дней." icon="key">
+        <NuxtLink to="/developer/orders" class="btn">К заказам</NuxtLink>
+      </UiEmpty>
 
-    <div v-if="!active.length" class="keys-empty">
-      <UiPixelIcon name="key" :size="64" />
-      <h2>Активных ключей нет.</h2>
-      <p>Завершите пилот и подтвердите KPI, чтобы получить ключ категории.</p>
-    </div>
+      <div class="kl stagger">
+        <div v-for="(s, i) in LIFECYCLE" :key="s.label" class="kl__item" :class="{ 'is-active': i === lifeIndex }">
+          <span class="caps" style="font-size: 10px">{{ String(i + 1).padStart(2, '0') }}</span>
+          <UiIcon :name="s.icon" :size="20" />
+          <span class="caps">{{ s.label }}</span>
+        </div>
+      </div>
 
-    <div class="key-state-strip">
-      <div v-for="(state, index) in states" :key="state" :class="{ current: index === 2 && active.length }">
-        <span>{{ String(index + 1).padStart(2, '0') }}</span>
-        <UiPixelIcon name="key" :size="28" />
-        <b>{{ state }}</b>
-      </div>
-    </div>
-
-    <div v-if="history.length" class="history-table">
-      <div>
-        <span>ИСТОРИЯ ВЛАДЕНИЯ</span>
-        <span>ПЕРИОД</span>
-        <span>РЕЗУЛЬТАТ</span>
-        <span>СТАТУС</span>
-      </div>
-      <div v-for="key in history" :key="key.id">
-        <b>{{ key.painLabel }}</b>
-        <span>{{ stamp(key.grantedAt) }} — {{ stamp(key.expiresAt) }}</span>
-        <span>{{ key.confirmedEffect }}</span>
-        <span class="status warn">{{ key.revoked ? 'ОТОЗВАН' : 'ИСТЁК' }}</span>
-      </div>
-    </div>
-  </section>
+      <section v-if="keys.myActive.length > 1 || keys.myHistory.length" class="card">
+        <div class="kt kt--head caps">
+          <span>Ключ</span><span>Период</span><span>Результат</span><span>Статус</span>
+        </div>
+        <div v-for="k in [...keys.myActive.slice(1), ...keys.myHistory]" :key="k.id" class="kt">
+          <span>{{ k.painLabel }}</span>
+          <span>{{ shortDate(k.grantedAt) }} — {{ shortDate(k.expiresAt) }}</span>
+          <span>{{ k.confirmedEffect }}</span>
+          <span class="caps" :class="{ 'text-accent': !k.revoked && k.daysLeft > 0 }">
+            {{ k.revoked ? 'Отозван' : k.daysLeft > 0 ? 'Активен' : 'Истёк' }}
+          </span>
+        </div>
+      </section>
+      <p class="small muted">Владелец: {{ auth.displayName }}</p>
+    </template>
+  </div>
 </template>
 
 <style scoped>
-.active-key + .active-key {
-  margin-top: 12px;
+.kb {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 260px;
+  gap: 24px;
+  align-items: center;
 }
 
-.key-info h2 {
-  overflow-wrap: anywhere;
+.kb__tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 220px;
+  padding: 22px;
+  border-radius: 22px;
+  background: var(--dark);
 }
 
-.confirmed b {
-  line-height: 1.05;
+.kb__ico {
+  stroke-width: 2.4;
+  animation: float 4s ease-in-out infinite;
 }
 
-.revoke-key {
-  margin-top: 24px;
-  padding: 10px 0 0;
-  border: 0;
-  border-top: 1px solid #bbb;
-  background: transparent;
-  color: #686865;
-  font: 700 8px/1 'IBM Plex Mono', monospace;
-  letter-spacing: .08em;
-}
-
-.keys-empty {
-  padding: 45px 28px;
-  border: 2px solid var(--ink);
-  border-radius: 17px;
+.kb__timer {
+  padding: 20px;
+  border-radius: 22px;
   background: #fff;
+  color: var(--ink);
 }
 
-.keys-empty h2 {
-  margin: 28px 0 10px;
+.kl {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
 }
 
-@media (max-width: 600px) {
-  .history-table {
-    overflow-x: auto;
+.kl__item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface-3);
+  transition: all 0.35s var(--ease);
+}
+
+.kl__item.is-active {
+  background: var(--dark);
+  color: #fff;
+  transform: translateY(-4px);
+}
+
+.kt {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 0.6fr;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+}
+
+.kt:nth-child(odd):not(.kt--head) {
+  background: var(--surface-2);
+}
+
+.kt--head {
+  background: var(--surface-3);
+}
+
+@media (max-width: 960px) {
+  .kb {
+    grid-template-columns: 1fr;
   }
-
-  .history-table > div {
-    min-width: 720px;
+  .kb__tile {
+    height: 150px;
+    width: 200px;
+  }
+  .kl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .kt {
+    grid-template-columns: 1fr 1fr;
   }
 }
 </style>

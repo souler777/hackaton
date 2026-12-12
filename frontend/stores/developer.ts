@@ -1,89 +1,116 @@
 import { defineStore } from 'pinia'
-import type { Developer, ExpertiseCategory, Proof } from '~/types/models'
-import { mockDevelopers } from '~/mocks/developers'
-import { mockExpertise } from '~/mocks/expertise'
-import { mockProofs } from '~/mocks/proofs'
+import type {
+  CodeReview,
+  DeveloperProfile,
+  DigestItem,
+  ExpertiseCategory,
+  OrderCard,
+  Proof,
+} from '~/types/models'
 
-export interface DevNotice {
-  id: string
-  text: string
-  read: boolean
-}
-
-function verdictFor(score: number): ExpertiseCategory['verdict'] {
-  if (score >= 85) return 'expert'
-  if (score >= 60) return 'partial'
-  return 'weak'
-}
-
-/** [Dev] — profile, proofs, categories, notifications */
+/** Developer cabinet: profile, proofs, expertise, code reviews, orders feed, digest. */
 export const useDeveloperStore = defineStore('developer', {
   state: () => ({
-    meId: 'dev-1' as string,
-    developers: mockDevelopers.map((d) => ({ ...d, categories: d.id === 'dev-1' ? mockExpertise.map((c) => ({ ...c })) : d.categories })) as Developer[],
-    proofs: mockProofs.map((p) => ({ ...p })) as Proof[],
-    categories: mockExpertise.map((c) => ({ ...c })) as ExpertiseCategory[],
-    notices: [
-      { id: 'n1', text: 'Совпадение 94% — сократить простой оборудования на 20%.', read: false },
-      { id: 'n2', text: 'Ключ на «Автоматизация обработки заявок» активен ещё 18 дней.', read: false },
-      { id: 'n3', text: 'Пилот по простоям линии ждёт, пока заказчик подтвердит KPI.', read: true },
-    ] as DevNotice[],
+    me: null as DeveloperProfile | null,
+    proofs: [] as Proof[],
+    categories: [] as ExpertiseCategory[],
+    reviews: [] as CodeReview[],
+    orders: [] as OrderCard[],
+    ordersLoaded: false,
+    digest: [] as DigestItem[],
+    /** public profiles of other developers, by id */
+    profiles: {} as Record<string, DeveloperProfile>,
   }),
   getters: {
-    me: (s) => s.developers.find((d) => d.id === s.meId),
-    byId: (s) => (id: string) => s.developers.find((d) => d.id === id),
-    myProofs: (s) => s.proofs.filter((p) => p.developerId === s.meId),
-    proofsFor: (s) => (developerId: string) => s.proofs.filter((p) => p.developerId === developerId),
-    unread: (s) => s.notices.filter((n) => !n.read).length,
+    meId: (s) => s.me?.id || '',
+    avgScore: (s) =>
+      s.categories.length ? Math.round(s.categories.reduce((a, c) => a + c.score, 0) / s.categories.length) : 0,
+    lastReview: (s) => s.reviews[0] || null,
+    pendingSwaps: (s) => s.digest.filter((d) => d.type === 'role_swap_pending' && d.refId),
   },
   actions: {
-    addProof(input: { kind: Proof['kind']; title: string; url?: string; note?: string }) {
-      const id = `proof-${Date.now()}`
-      this.proofs.unshift({ id, developerId: this.meId, ...input })
-      const me = this.developers.find((d) => d.id === this.meId)
-      me?.proofIds.unshift(id)
+    async fetchMe() {
+      this.me = await api<DeveloperProfile>('/developers/me')
+      this.categories = this.me.categories
+      this.profiles[this.me.id] = this.me
+      return this.me
     },
-    removeProof(id: string) {
+    async ensureMe() {
+      return this.me || this.fetchMe()
+    },
+    async patchMe(body: { name?: string; company?: string | null }) {
+      this.me = await api<DeveloperProfile>('/developers/me', { method: 'PATCH', body })
+      return this.me
+    },
+    async fetchProofs() {
+      this.proofs = await api<Proof[]>('/developers/me/proofs')
+      return this.proofs
+    },
+    async addProof(body: { kind: Proof['kind']; title: string; url?: string; note?: string }) {
+      const proof = await api<Proof>('/developers/me/proofs', { method: 'POST', body })
+      this.proofs.unshift(proof)
+      return proof
+    },
+    async removeProof(id: string) {
+      await api(`/developers/me/proofs/${id}`, { method: 'DELETE' })
       this.proofs = this.proofs.filter((p) => p.id !== id)
-      const me = this.developers.find((d) => d.id === this.meId)
-      if (me) me.proofIds = me.proofIds.filter((pid) => pid !== id)
-      this.categories.forEach((c) => {
-        c.evidenceIds = c.evidenceIds.filter((eid) => eid !== id)
-      })
     },
-    addCategory(name: string) {
-      const trimmed = name.trim()
-      if (!trimmed) return
-      this.categories.push({
-        id: `cat-${Date.now()}`,
-        name: trimmed,
-        score: 20,
-        verdict: 'weak',
-        evidenceIds: [],
-        aiRationale: 'Категория добавлена вручную, доказательств пока нет.',
-      })
+    async fetchCategories() {
+      this.categories = await api<ExpertiseCategory[]>('/developers/me/categories')
+      return this.categories
     },
-    refreshCategories() {
-      this.categories = this.categories.map((c) => {
-        const score = Math.max(0, Math.min(100, c.score + (c.evidenceIds.length ? 2 : -3)))
-        return {
-          ...c,
-          score,
-          verdict: verdictFor(score),
-          aiRationale: c.evidenceIds.length
-            ? 'Пересчёт учёл приложенные доказательства.'
-            : 'Без доказательств оценка снижена.',
-        }
-      })
+    async recompute() {
+      this.categories = await api<ExpertiseCategory[]>('/developers/me/expertise/recompute', { method: 'POST' })
+      return this.categories
     },
-    markNotice(id: string) {
-      const notice = this.notices.find((n) => n.id === id)
-      if (notice) notice.read = true
+    async fetchReviews() {
+      this.reviews = await api<CodeReview[]>('/developers/me/code-reviews')
+      return this.reviews
     },
-    markAllNotices() {
-      this.notices.forEach((n) => {
-        n.read = true
+    async startGithubReview(githubUrl: string, proofId?: string) {
+      const r = await api<CodeReview>('/code-reviews', {
+        method: 'POST',
+        body: { githubUrl, consent: true, proofId: proofId || null },
       })
+      this.reviews.unshift(r)
+      return r
+    },
+    async startUploadReview(file: File) {
+      const form = new FormData()
+      form.append('file', file)
+      form.append('consent', 'true')
+      const r = await api<CodeReview>('/code-reviews/upload', { method: 'POST', body: form })
+      this.reviews.unshift(r)
+      return r
+    },
+    async fetchReview(id: string) {
+      const r = await api<CodeReview>(`/code-reviews/${id}`)
+      const i = this.reviews.findIndex((x) => x.id === id)
+      if (i >= 0) this.reviews[i] = r
+      else this.reviews.unshift(r)
+      return r
+    },
+    async fetchOrders() {
+      this.orders = await api<OrderCard[]>('/orders')
+      this.ordersLoaded = true
+      return this.orders
+    },
+    async fetchDigest() {
+      try {
+        this.digest = (await api<{ items: DigestItem[] }>('/ai/digest', { method: 'POST' })).items
+      } catch {
+        this.digest = []
+      }
+      return this.digest
+    },
+    async profile(id: string, force = false) {
+      if (!force && this.profiles[id]) return this.profiles[id]
+      const p = await api<DeveloperProfile>(`/developers/${id}`, { auth: false })
+      this.profiles[id] = p
+      return p
+    },
+    publicReviews(id: string) {
+      return api<CodeReview[]>(`/developers/${id}/code-reviews`, { auth: false })
     },
   },
 })

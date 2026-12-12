@@ -1,133 +1,104 @@
+import type { FetchOptions } from 'ofetch'
+
+/** Error from the backend: `{ detail, code }` (see backend/app/core/errors.py). */
 export class ApiError extends Error {
   status: number
-  body: unknown
+  code: string
+  detail: unknown
 
-  constructor(status: number, message: string, body?: unknown) {
+  constructor(status: number, code: string, message: string, detail?: unknown) {
     super(message)
-    this.name = 'ApiError'
     this.status = status
-    this.body = body
+    this.code = code
+    this.detail = detail
   }
 }
 
-type TokenBundle = {
-  accessToken: string | null
-  refreshToken: string | null
+/** Human texts for codes where the server detail is technical or missing. */
+const CODE_TEXT: Record<string, string> = {
+  network: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.',
+  invalid_credentials: 'Неверный email или пароль.',
+  email_taken: 'Этот email уже зарегистрирован — войдите.',
+  invalid_token: 'Сессия истекла — войдите снова.',
+  not_authenticated: 'Нужно войти в аккаунт.',
+  role_locked: 'Роль уже выбрана, сменить её нельзя.',
+  role_required: 'Это действие недоступно для вашей роли.',
+  task_unrealistic: 'AI считает ТЗ нереалистичным — поправьте KPI и боль или опубликуйте принудительно.',
+  pain_locked: 'Ключ на эту боль у другого разработчика.',
+  role_swap_required: 'Сначала обе стороны должны пройти рокировку.',
+  code_review_disabled: 'Проверка кода временно отключена на сервере.',
+  review_in_progress: 'Дождитесь окончания текущей проверки.',
+  too_many_requests: 'Слишком много попыток — подождите немного.',
+  validation_error: 'Проверьте заполнение полей.',
 }
 
-const TOKEN_KEY = 'kluch-tokens'
-
-function readTokens(): TokenBundle {
-  if (!import.meta.client) return { accessToken: null, refreshToken: null }
-  try {
-    const raw = localStorage.getItem(TOKEN_KEY)
-    if (!raw) return { accessToken: null, refreshToken: null }
-    const parsed = JSON.parse(raw) as TokenBundle
-    return {
-      accessToken: parsed.accessToken || null,
-      refreshToken: parsed.refreshToken || null,
-    }
-  } catch {
-    return { accessToken: null, refreshToken: null }
+function messageFrom(status: number, body: any): { code: string; message: string; detail: unknown } {
+  const code: string = body?.code || (status === 422 ? 'validation_error' : `http_${status}`)
+  const detail = body?.detail
+  let message = ''
+  if (typeof detail === 'string' && detail !== code && /[а-яё]/i.test(detail)) message = detail
+  else if (detail && typeof detail === 'object' && !Array.isArray(detail) && typeof detail.message === 'string') {
+    message = detail.message
   }
+  if (!message) message = CODE_TEXT[code] || (status >= 500 ? 'Сервер временно недоступен.' : 'Не удалось выполнить запрос.')
+  return { code, message, detail }
 }
 
-function writeTokens(tokens: TokenBundle) {
-  if (!import.meta.client) return
-  if (!tokens.accessToken && !tokens.refreshToken) {
-    localStorage.removeItem(TOKEN_KEY)
-    return
-  }
-  localStorage.setItem(TOKEN_KEY, JSON.stringify(tokens))
+export function errorText(e: unknown): string {
+  if (e instanceof ApiError) return e.message
+  if (e instanceof Error && e.message) return e.message
+  return 'Что-то пошло не так.'
 }
 
-let refreshPromise: Promise<boolean> | null = null
+let refreshing: Promise<boolean> | null = null
 
-export function useApi() {
+type ApiOptions = Omit<FetchOptions<'json'>, 'body'> & { body?: any; auth?: boolean }
+
+/**
+ * Typed call to the Сплав API. Adds the bearer token, refreshes it once on 401,
+ * and turns any failure into `ApiError` with a Russian message.
+ */
+export async function api<T>(path: string, opts: ApiOptions = {}): Promise<T> {
   const config = useRuntimeConfig()
-  const base = String(config.public.apiBase || '').replace(/\/$/, '')
+  const auth = useAuthStore()
+  const { auth: withAuth = true, ...rest } = opts
 
-  function getTokens() {
-    return readTokens()
-  }
+  const call = () =>
+    $fetch<T>(path, {
+      baseURL: config.public.apiBase as string,
+      ...rest,
+      headers: {
+        ...(rest.headers as Record<string, string> | undefined),
+        ...(withAuth && auth.accessToken ? { Authorization: `Bearer ${auth.accessToken}` } : {}),
+      },
+    } as any) as Promise<T>
 
-  function setTokens(accessToken: string, refreshToken: string) {
-    writeTokens({ accessToken, refreshToken })
-  }
-
-  function clearTokens() {
-    writeTokens({ accessToken: null, refreshToken: null })
-  }
-
-  async function tryRefresh(): Promise<boolean> {
-    const { refreshToken } = readTokens()
-    if (!refreshToken) return false
-    try {
-      const data = await $fetch<{ accessToken: string; refreshToken: string }>(
-        `${base}/auth/refresh`,
-        {
-          method: 'POST',
-          body: { refreshToken },
-        },
-      )
-      setTokens(data.accessToken, data.refreshToken)
-      return true
-    } catch {
-      clearTokens()
-      return false
-    }
-  }
-
-  async function api<T>(
-    path: string,
-    opts: {
-      method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
-      body?: unknown
-      query?: Record<string, string | number | boolean | undefined>
-      auth?: boolean
-      _retried?: boolean
-    } = {},
-  ): Promise<T> {
-    const method = opts.method || 'GET'
-    const auth = opts.auth !== false
-    const headers: Record<string, string> = {}
-    if (auth) {
-      const { accessToken } = readTokens()
-      if (accessToken) headers.Authorization = `Bearer ${accessToken}`
-    }
-
-    try {
-      return await $fetch<T>(`${base}${path.startsWith('/') ? path : `/${path}`}`, {
-        method,
-        body: opts.body as BodyInit | Record<string, unknown> | null | undefined,
-        query: opts.query,
-        headers,
+  try {
+    return await call()
+  } catch (err: any) {
+    const status: number = err?.response?.status ?? 0
+    if (status === 401 && withAuth && auth.refreshToken) {
+      refreshing ??= auth.refresh().finally(() => {
+        refreshing = null
       })
-    } catch (err: unknown) {
-      const status =
-        typeof err === 'object' && err && 'statusCode' in err
-          ? Number((err as { statusCode: number }).statusCode)
-          : typeof err === 'object' && err && 'status' in err
-            ? Number((err as { status: number }).status)
-            : 0
-      const data =
-        typeof err === 'object' && err && 'data' in err ? (err as { data: unknown }).data : undefined
-
-      if (status === 401 && auth && !opts._retried) {
-        if (!refreshPromise) refreshPromise = tryRefresh().finally(() => { refreshPromise = null })
-        const ok = await refreshPromise
-        if (ok) return api<T>(path, { ...opts, _retried: true })
+      if (await refreshing) {
+        try {
+          return await call()
+        } catch (again: any) {
+          throw toApiError(again)
+        }
       }
-
-      const detail =
-        typeof data === 'object' && data && 'detail' in data
-          ? String((data as { detail: unknown }).detail)
-          : status
-            ? `HTTP ${status}`
-            : 'network_error'
-      throw new ApiError(status || 0, detail, data)
+      auth.logout()
+      if (import.meta.client) navigateTo('/auth/login')
     }
+    throw toApiError(err)
   }
+}
 
-  return { api, getTokens, setTokens, clearTokens, base }
+function toApiError(err: any): ApiError {
+  if (err instanceof ApiError) return err
+  const status: number = err?.response?.status ?? 0
+  if (!status) return new ApiError(0, 'network', CODE_TEXT.network)
+  const { code, message, detail } = messageFrom(status, err?.data)
+  return new ApiError(status, code, message, detail)
 }

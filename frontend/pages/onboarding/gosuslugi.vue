@@ -1,105 +1,173 @@
 <script setup lang="ts">
+/** Company verification. The Gosuslugi exchange is a prototype stub: the server only stores companyVerified. */
 definePageMeta({ layout: 'auth' })
+useHead({ title: 'Верификация компании — Ключ' })
 
 const auth = useAuthStore()
-const ready = ref(auth.companyVerified)
-const pending = ref(false)
-const error = ref('')
+const toast = useToast()
+const stage = ref<'idle' | 'connecting' | 'ready'>(auth.companyVerified ? 'ready' : 'idle')
+const busy = ref(false)
 
-function mockConnect() {
-  ready.value = true
-  auth.setVerified(true)
-  auth.setDisplayName(auth.displayName || 'ООО «Северная линия»')
+function connect() {
+  stage.value = 'connecting'
+  setTimeout(() => (stage.value = 'ready'), 1400)
 }
 
-async function continueNext() {
-  if (!ready.value) mockConnect()
-  pending.value = true
-  error.value = ''
+async function next() {
+  if (!auth.role) return navigateTo('/onboarding/role')
+  if (stage.value !== 'ready') {
+    connect()
+    return
+  }
+  busy.value = true
   try {
-    await auth.syncOnboarding()
-    await navigateTo('/onboarding/done')
-  } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : 'Не удалось сохранить профиль'
+    await auth.saveOnboarding({ role: auth.role, workFormat: 'company', companyVerified: true })
+    navigateTo(auth.role === 'developer' ? '/onboarding/skills' : '/onboarding/done')
+  } catch (e) {
+    toast.error(e)
   } finally {
-    pending.value = false
+    busy.value = false
   }
 }
 </script>
 
 <template>
-  <div class="reg-v2-verify-row">
-    <div>
-      <p class="reg-v2-kicker">ВЕРИФИКАЦИЯ КОМПАНИИ</p>
-      <h1 class="reg-v2-title">Подтвердите<br />бизнес</h1>
-      <p class="reg-v2-lead">Безопасно получим реквизиты через Госуслуги за пару минут.</p>
+  <div>
+    <div class="gs">
+      <div>
+        <p class="eyebrow">Верификация компании</p>
+        <h1 class="display title-in"><span><span>Подтвердите</span></span><span><span>бизнес</span></span></h1>
+        <p class="lead">Безопасно получим реквизиты через Госуслуги за пару минут.</p>
+      </div>
+
+      <div class="gs__card" :class="{ 'is-ready': stage === 'ready' }">
+        <div class="row row--between">
+          <span class="gs__rf">РФ</span>
+          <span class="text-accent"><UiIcon name="lock" :size="24" /></span>
+        </div>
+        <span class="pill gs__secure">Безопасное соединение</span>
+        <h2 class="gs__title">Госуслуги</h2>
+        <p class="gs__org">ООО «Северная линия»<br />ИНН ••••••••5291</p>
+        <Transition name="fade" mode="out-in">
+          <p v-if="stage === 'ready'" key="ok" class="gs__status"><UiIcon name="check" :size="18" /> Данные готовы к проверке</p>
+          <p v-else-if="stage === 'connecting'" key="wait" class="gs__status"><span class="gs__spin" /> Подключаемся…</p>
+          <button v-else key="go" type="button" class="btn btn--dark btn--sm" @click="connect">Подключить Госуслуги</button>
+        </Transition>
+        <p class="small muted" style="margin: 10px 0 0">Прототип: обмен с ЕСИА имитируется</p>
+      </div>
     </div>
 
-    <div class="reg-v2-gos-card">
-      <p class="rf">РФ</p>
-      <img class="reg-v2-gos-lock" src="/figma-icons/lock-keyhole.svg" alt="" />
-      <div class="reg-v2-secure-pill">БЕЗОПАСНОЕ СОЕДИНЕНИЕ</div>
-      <h2>Госуслуги</h2>
-      <div>
-        <p style="margin: 0">ООО «Северная линия»</p>
-        <p style="margin: 4px 0 0">ИНН ••••••••5291</p>
+    <div class="grid-2" style="margin-top: 28px">
+      <div class="card">
+        <div class="card__top">
+          <p class="eyebrow">01 / Реквизиты</p>
+          <span class="card__icon"><UiIcon name="doc" /></span>
+        </div>
+        <h3 class="h3">Что получим</h3>
+        <ul class="ticks">
+          <li>ИНН и ОГРН</li>
+          <li>Юридический адрес</li>
+          <li>Статус в ЕГРЮЛ</li>
+        </ul>
       </div>
-      <div class="reg-v2-check-line">
-        <img src="/figma-icons/circle-check.svg" alt="" />
-        <span>Данные готовы к проверке</span>
+      <div class="card">
+        <div class="card__top">
+          <p class="eyebrow">02 / Security</p>
+          <span class="card__icon"><UiIcon name="shield" /></span>
+        </div>
+        <h3 class="h3">Защита данных</h3>
+        <p class="caps text-accent" style="margin: 0 0 8px">TLS 1.3 · ГОСТ Р</p>
+        <p class="small muted" style="margin: 0 0 10px">Канал Госуслуг. Реквизиты не уходят третьим лицам.</p>
+        <div class="bar"><span style="width: 86%" /></div>
+        <p class="small" style="margin: 8px 0 0">Высокий · банковский стандарт</p>
       </div>
-      <p class="reg-v2-gos-note">верифицироваться после</p>
-      <button
-        v-if="!ready"
-        type="button"
-        class="reg-v2-btn reg-v2-btn--ink"
-        style="margin-top: auto"
-        @click="mockConnect"
-      >
-        ПРИВЯЗАТЬ ГОСУСЛУГИ
+    </div>
+
+    <div class="row row--end" style="margin-top: 24px">
+      <NuxtLink to="/onboarding/format" class="btn btn--grey">← Назад</NuxtLink>
+      <button class="btn" :class="{ 'is-loading': busy || stage === 'connecting' }" type="button" @click="next">
+        Продолжить <UiIcon name="arrow" :size="16" class="arrow" />
       </button>
     </div>
   </div>
-
-  <div class="reg-v2-widget-grid">
-    <div class="reg-v2-widget">
-      <div class="reg-v2-widget-head">
-        <span>01 / РЕКВИЗИТЫ</span>
-        <div class="reg-v2-widget-icon">
-          <img src="/figma-icons/stacked-documents.svg" alt="" />
-        </div>
-      </div>
-      <h3>Что получим</h3>
-      <div class="reg-v2-widget-item"><i>✓</i> ИНН и ОГРН</div>
-      <div class="reg-v2-widget-item"><i>✓</i> Юридический адрес</div>
-      <div class="reg-v2-widget-item"><i>✓</i> Статус в ЕГРЮЛ</div>
-    </div>
-    <div class="reg-v2-widget">
-      <div class="reg-v2-widget-head">
-        <span>02 / SECURITY</span>
-        <div class="reg-v2-widget-icon">
-          <img src="/figma-icons/security-shield.svg" alt="" />
-        </div>
-      </div>
-      <h3>Защита данных</h3>
-      <p class="reg-v2-tls">TLS 1.3 · ГОСТ Р</p>
-      <p style="margin: 0; font-size: 12px; color: var(--muted)">
-        Канал Госуслуг. Реквизиты не уходят третьим лицам.
-      </p>
-      <div>
-        <p style="margin: 0 0 5px; font-size: 9px; font-weight: 500; color: var(--muted)">УРОВЕНЬ ЗАЩИТЫ</p>
-        <div class="reg-v2-meter"><span style="width: 75%" /></div>
-        <p style="margin: 6px 0 0; font-size: 11px">Высокий · банк. стандарт</p>
-      </div>
-    </div>
-  </div>
-
-  <p v-if="error" class="reg-v2-error">{{ error }}</p>
-
-  <div class="reg-v2-actions">
-    <NuxtLink class="reg-v2-btn reg-v2-btn--ghost" to="/onboarding/format">← НАЗАД</NuxtLink>
-    <button class="reg-v2-btn reg-v2-btn--primary" type="button" :disabled="pending" @click="continueNext">
-      {{ pending ? 'СОХРАНЯЕМ…' : 'ПРОДОЛЖИТЬ  →' }}
-    </button>
-  </div>
 </template>
+
+<style scoped>
+.gs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 28px;
+  align-items: start;
+}
+
+.gs__card {
+  padding: 26px 30px;
+  border: 1px solid var(--frame);
+  border-radius: var(--r);
+  background: var(--surface-3);
+  animation: rise 0.7s 0.1s var(--ease) both;
+  transition: box-shadow 0.4s var(--ease);
+}
+
+.gs__card.is-ready {
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.gs__rf {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.gs__secure {
+  margin: 18px 0;
+  min-height: 42px;
+  padding: 0 20px;
+  background: #fff;
+  color: var(--accent);
+}
+
+.gs__title {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.06em;
+}
+
+.gs__org {
+  margin: 0 0 14px;
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.gs__status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.gs__status :deep(svg) {
+  padding: 2px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  color: var(--accent);
+}
+
+.gs__spin {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@media (max-width: 860px) {
+  .gs {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

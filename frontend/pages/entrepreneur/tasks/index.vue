@@ -1,131 +1,86 @@
 <script setup lang="ts">
+import type { TaskStatus } from '~/types/models'
+
 definePageMeta({ layout: 'entrepreneur' })
+useHead({ title: 'Мои задачи — Ключ' })
 
-const auth = useAuthStore()
 const tasks = useTasksStore()
+const filter = ref<'all' | 'draft' | 'live' | 'closed'>('all')
 
-onMounted(() => {
-  if (!tasks.loaded) void tasks.fetchAll()
-})
+onMounted(() => tasks.fetchAll(true).catch((e) => useToast().error(e)))
 
-const active = computed(
-  () =>
-    tasks.forEntrepreneur.find((t) => t.status === 'matching' || t.status === 'published') ||
-    tasks.forEntrepreneur.find((t) => t.status !== 'draft') ||
-    tasks.forEntrepreneur[0],
-)
-
-const pilot = computed(() => tasks.forEntrepreneur.find((t) => t.status === 'in_pilot'))
-
-const greeting = computed(() => {
-  const hour = new Date().getHours()
-  const part = hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер'
-  const name = (auth.displayName || 'Алексей').split(/\s+/)[0]
-  return `${part},`
-})
-
-const greetingName = computed(() => (auth.displayName || 'Алексей').split(/\s+/)[0] + '.')
-
-function completeness(task: {
-  pain: string
-  constraints: string
-  expectedResult: string
-  kpi: string
-  title: string
-}) {
-  const fields = [task.title, task.pain, task.constraints, task.expectedResult, task.kpi]
-  const filled = fields.filter((f) => f?.trim()).length
-  return Math.round((filled / fields.length) * 100)
+const groups: Record<string, TaskStatus[]> = {
+  draft: ['draft'],
+  live: ['published', 'matching', 'in_pilot', 'frozen'],
+  closed: ['done', 'expired'],
 }
 
-const chartHeights = [42, 55, 48, 73, 68, 91, 86, 100]
+const list = computed(() => (filter.value === 'all' ? tasks.items : tasks.items.filter((t) => groups[filter.value].includes(t.status))))
 
-const dateLabel = computed(() =>
-  new Date()
-    .toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
-    .toUpperCase(),
-)
+function tone(status: TaskStatus) {
+  if (status === 'matching' || status === 'published') return 'pill--accent'
+  if (status === 'in_pilot') return 'pill--solid'
+  if (status === 'done') return 'pill--ok'
+  if (status === 'expired' || status === 'frozen') return 'pill--warn'
+  return ''
+}
 </script>
 
 <template>
-  <div>
-    <section class="hero-row">
-      <div>
-        <div class="eyebrow">КАБИНЕТ ПРЕДПРИНИМАТЕЛЯ · {{ dateLabel }}</div>
-        <h1>{{ greeting }}<br />{{ greetingName }}</h1>
+  <div class="page">
+    <UiHero eyebrow="Кабинет / задачи" title="Мои задачи" :sub="`${tasks.items.length} ${plural(tasks.items.length, ['задача', 'задачи', 'задач'])} в работе и архиве.`" icon="doc">
+      <div class="row row--between" style="margin-top: 24px">
+        <div class="chips">
+          <button v-for="(label, key) in { all: 'Все', draft: 'Черновики', live: 'В работе', closed: 'Архив' }" :key="key" type="button" class="chip" :class="{ 'is-active': filter === key }" @click="filter = key as typeof filter">
+            {{ label }}
+          </button>
+        </div>
+        <NuxtLink to="/entrepreneur/tasks/new" class="btn">Новая задача <UiIcon name="plus" :size="16" /></NuxtLink>
       </div>
-      <NuxtLink class="create-task" to="/entrepreneur/tasks/new">
-        <span><UiPixelIcon name="spark" :size="34" /></span>
-        <b>НОВАЯ ЗАДАЧА</b>
-        <small>Сформулировать с AI</small>
-        <UiPixelIcon name="arrow" :size="24" />
+    </UiHero>
+
+    <UiSkeleton v-if="tasks.loading && !tasks.loaded" :rows="3" :height="120" />
+    <TransitionGroup v-else-if="list.length" name="list" tag="div" class="grid-2">
+      <NuxtLink
+        v-for="t in list"
+        :key="t.id"
+        :to="t.status === 'draft' ? `/entrepreneur/tasks/compose?id=${t.id}` : `/entrepreneur/tasks/${t.id}`"
+        class="card card--hover task"
+      >
+        <div class="card__top">
+          <span class="pill" :class="tone(t.status)">{{ TASK_STATUS[t.status] }}</span>
+          <span v-if="t.unrealistic" class="pill pill--warn">AI: риск</span>
+        </div>
+        <h3 class="h3">{{ t.title || 'Без названия' }}</h3>
+        <p class="muted small task__pain">{{ t.pain || 'Боль не описана' }}</p>
+        <div class="card__foot">
+          <span class="caps muted">{{ t.industry || '—' }}</span>
+          <span class="caps">{{ t.status === 'draft' ? 'Продолжить →' : 'Открыть →' }}</span>
+        </div>
       </NuxtLink>
-    </section>
-
-    <section class="business-grid">
-      <article v-if="active" class="main-task white-panel">
-        <div class="panel-head">
-          <span>АКТИВНАЯ ЗАДАЧА / 01</span>
-          <span class="status" :class="active.unrealistic ? 'warn' : 'success'">
-            {{ active.unrealistic ? 'AI РИСК' : 'AI ПРОВЕРЕНО' }}
-          </span>
-        </div>
-        <h2>{{ active.title || 'Без названия' }}</h2>
-        <div class="task-meta">
-          <span>{{ (active.industry || 'отрасль').toUpperCase() }}</span>
-          <span>БЮДЖЕТ ПИЛОТА</span>
-          <span>СРОК 8 НЕД.</span>
-        </div>
-        <div class="task-bottom">
-          <div>
-            <b>{{ completeness(active) }}%</b>
-            <small>ПОЛНОТА ТЗ</small>
-          </div>
-          <div class="micro-chart" aria-hidden="true">
-            <i v-for="(h, i) in chartHeights" :key="i" :style="{ height: `${h}%` }" />
-          </div>
-          <NuxtLink :to="`/entrepreneur/tasks/${active.id}`">ОТКРЫТЬ ЗАДАЧУ →</NuxtLink>
-        </div>
-      </article>
-
-      <article class="ai-panel dark-panel">
-        <UiPixelIcon name="spark" />
-        <span>AI / СТАТУС</span>
-        <h3>
-          <template v-if="active?.unrealistic">ТЗ пока нереалистично.</template>
-          <template v-else>ТЗ реалистично.<br />Найдено 6<br />разработчиков.</template>
-        </h3>
-        <NuxtLink
-          v-if="active"
-          :to="`/entrepreneur/developers?taskId=${active.id}`"
-        >
-          СМОТРЕТЬ ПОДБОРКУ
-        </NuxtLink>
-      </article>
-
-      <article v-if="pilot" class="pilot-mini dark-panel">
-        <div class="panel-head">
-          <span>ПИЛОТ / В РАБОТЕ</span>
-          <b>12 ДНЕЙ</b>
-        </div>
-        <h3>{{ pilot.title }}</h3>
-        <div class="dev-line">
-          <div class="avatar">МВ</div>
-          <span>Максим Ветров<small>AI / DATA ENGINEER</small></span>
-        </div>
-        <div class="linear"><span style="width: 68%" /></div>
-        <div class="spread"><span>ПРОГРЕСС</span><b>68%</b></div>
-      </article>
-
-      <article class="notice-panel">
-        <div>
-          <span class="status">3 НОВЫХ</span>
-          <UiPixelIcon name="doc" />
-        </div>
-        <h3>Уведомления</h3>
-        <p>Разработчик добавил отчёт по этапу 02.</p>
-        <NuxtLink to="/entrepreneur/notifications">ОТКРЫТЬ →</NuxtLink>
-      </article>
-    </section>
+    </TransitionGroup>
+    <UiEmpty v-else title="Здесь пусто" text="Создайте задачу — AI поможет описать боль и KPI." icon="doc">
+      <NuxtLink to="/entrepreneur/tasks/new" class="btn">Новая задача</NuxtLink>
+    </UiEmpty>
   </div>
 </template>
+
+<style scoped>
+.task {
+  display: flex !important;
+  flex-direction: column;
+}
+
+.task__pain {
+  display: -webkit-box;
+  margin: 4px 0 0;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.task .card__foot {
+  margin-top: auto;
+  padding-top: 18px;
+}
+</style>

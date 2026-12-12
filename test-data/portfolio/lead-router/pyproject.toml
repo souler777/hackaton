@@ -1,0 +1,16 @@
+[project]
+name = "lead-router"
+version = "1.2.0"
+description = "Classifies incoming requests and routes them to the right department within SLA"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

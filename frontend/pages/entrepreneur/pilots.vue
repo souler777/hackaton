@@ -1,55 +1,54 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'entrepreneur' })
-const keys = useKeysStore()
-const progress = ref(68)
+useHead({ title: 'Пилоты — Ключ' })
 
-const pilots = computed(() => keys.pilots.filter((p) => p.status !== 'failed'))
+const pilots = usePilotsStore()
+const tasks = useTasksStore()
+const names = useDevNames()
+const loading = ref(true)
+const selected = ref('')
 
-function confirm(id: string) {
-  keys.grantFromPilot(id)
-  progress.value = 100
-}
+onMounted(async () => {
+  try {
+    await Promise.all([pilots.fetchAll(), tasks.fetchAll(true)])
+    names.load(pilots.items.map((p) => p.developerId))
+    selected.value = (pilots.running[0] || pilots.items[0])?.id || ''
+  } catch (e) {
+    useToast().error(e)
+  } finally {
+    loading.value = false
+  }
+})
+
+const current = computed(() => pilots.byId(selected.value))
 </script>
 
 <template>
-  <section class="pilot-page">
-    <div class="section-head">
-      <div>
-        <div class="eyebrow">ПИЛОТЫ</div>
-        <h1>Пилоты<br />в работе.</h1>
-      </div>
-      <span class="status">{{ pilots.length }} АКТИВНЫХ</span>
-    </div>
-
-    <div v-for="p in pilots" :key="p.id" class="pilot-overview" style="margin-bottom: 16px">
-      <article class="pilot-main white-panel">
-        <div class="panel-head">
-          <span>{{ p.id.toUpperCase() }}</span>
-          <b>{{ progress }}%</b>
-        </div>
-        <h2>KPI: {{ p.kpi || '—' }}</h2>
-        <div class="giant-progress"><span :style="{ width: `${progress}%` }" /></div>
-        <div class="milestones">
-          <div v-for="(m, i) in ['ДАННЫЕ', 'МОДЕЛЬ', 'ПИЛОТ', 'РЕЗУЛЬТАТ']" :key="m" :class="{ done: i < progress / 25 }">
-            <i />
-            <span>0{{ i + 1 }}<br />{{ m }}</span>
-          </div>
-        </div>
-      </article>
-      <article class="kpi-panel dark-panel">
-        <span>СТАТУС</span>
-        <b>{{ p.status }}</b>
-        <p>task {{ p.taskId }}</p>
-        <button
-          v-if="p.status === 'awaiting_confirm' || p.status === 'active'"
-          class="primary-btn"
-          style="margin-top: 20px"
-          type="button"
-          @click="confirm(p.id)"
-        >
-          ПОДТВЕРДИТЬ KPI
+  <div class="page">
+    <UiSkeleton v-if="loading" :rows="3" :height="160" />
+    <template v-else-if="pilots.items.length">
+      <div v-if="pilots.items.length > 1" class="chips">
+        <button v-for="p in pilots.items" :key="p.id" type="button" class="chip" :class="{ 'is-active': p.id === selected }" @click="selected = p.id">
+          <span class="dot" :style="{ color: p.status === 'confirmed' ? '#23a35f' : p.status === 'failed' ? '#d23434' : '#6d97ff' }" />
+          {{ (tasks.byId(p.taskId)?.title || 'Пилот').slice(0, 30) }}
         </button>
-      </article>
-    </div>
-  </section>
+      </div>
+      <Transition name="swap" mode="out-in">
+        <DomainPilotCard
+          v-if="current"
+          :key="current.id"
+          :pilot="current"
+          role="entrepreneur"
+          :title="tasks.byId(current.taskId)?.title || 'Пилот'"
+          :counterpart="names.name(current.developerId)"
+        />
+      </Transition>
+    </template>
+    <template v-else>
+      <UiHero eyebrow="Пилоты" :title="'Пилотов\nпока нет.'" sub="Пилот запускается после рокировки с разработчиком из подборки." icon="bolt" />
+      <UiEmpty title="Как запустить пилот" text="Опубликуйте задачу → выберите разработчика → пройдите рокировку ролей → запустите пилот с KPI." icon="bolt">
+        <NuxtLink to="/entrepreneur/developers" class="btn">К подборке</NuxtLink>
+      </UiEmpty>
+    </template>
+  </div>
 </template>

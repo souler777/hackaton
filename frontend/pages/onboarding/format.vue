@@ -1,72 +1,68 @@
 <script setup lang="ts">
+import type { WorkFormat } from '~/types/models'
+
 definePageMeta({ layout: 'auth' })
+useHead({ title: 'Формат работы — Ключ' })
 
 const auth = useAuthStore()
-const selected = ref<'solo' | 'company' | null>(auth.workFormat)
+const toast = useToast()
+const role = computed(() => auth.role || auth.pendingRole)
+const selected = ref<WorkFormat | null>(auth.workFormat)
+const busy = ref(false)
 
-const pending = ref(false)
-const error = ref('')
+onMounted(() => {
+  if (!role.value) navigateTo('/onboarding/role', { replace: true })
+})
 
-async function continueNext() {
-  if (!selected.value) return
-  auth.setWorkFormat(selected.value)
-  if (auth.isDeveloper) {
-    await navigateTo('/onboarding/projects')
-    return
-  }
-  if (selected.value === 'company') {
-    await navigateTo('/onboarding/gosuslugi')
-    return
-  }
-  pending.value = true
-  error.value = ''
+const options = [
+  { value: 'solo' as const, n: '01', icon: 'user', title: 'Самостоятельно', text: 'Самозанятый или ИП' },
+  { value: 'company' as const, n: '02', icon: 'grid', title: 'Есть компания', text: 'Юрлицо и команда' },
+]
+
+async function next() {
+  if (!selected.value || !role.value) return
+  busy.value = true
   try {
-    await auth.syncOnboarding()
-    await navigateTo('/onboarding/done')
-  } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : 'Не удалось сохранить профиль'
+    await auth.saveOnboarding({ role: role.value, workFormat: selected.value })
+    if (selected.value === 'company' && !auth.companyVerified) return navigateTo('/onboarding/gosuslugi')
+    navigateTo(auth.role === 'developer' ? '/onboarding/skills' : '/onboarding/done')
+  } catch (e) {
+    toast.error(e)
   } finally {
-    pending.value = false
+    busy.value = false
   }
 }
 </script>
 
 <template>
-  <p class="reg-v2-kicker">ФОРМАТ РАБОТЫ</p>
-  <h1 class="reg-v2-title">Как вы<br />работаете?</h1>
+  <div>
+    <p class="eyebrow">Формат работы</p>
+    <h1 class="display title-in"><span><span>Как вы</span></span><span><span>работаете?</span></span></h1>
 
-  <div class="reg-v2-cards">
-    <button
-      type="button"
-      class="reg-v2-card"
-      :class="{ 'is-selected': selected === 'solo' }"
-      @click="selected = 'solo'"
-    >
-      <span class="reg-v2-card-num">01</span>
-      <img class="reg-v2-card-icon reg-v2-card-icon--sm" src="/figma-icons/user-round.svg" alt="" />
-      <h2>Самостоятельно</h2>
-      <p>Самозанятый или ИП</p>
-    </button>
+    <div class="grid-2 stagger" style="margin-top: 36px">
+      <button
+        v-for="o in options"
+        :key="o.value"
+        type="button"
+        class="choice"
+        :class="{ 'is-active': selected === o.value }"
+        :aria-pressed="selected === o.value"
+        @click="selected = o.value"
+      >
+        <span class="choice__top">
+          {{ o.n }}
+          <UiIcon :name="o.icon" :size="28" />
+        </span>
+        <h3>{{ o.title }}</h3>
+        <p>{{ o.text }}</p>
+      </button>
+    </div>
 
-    <button
-      type="button"
-      class="reg-v2-card"
-      :class="{ 'is-selected': selected === 'company' }"
-      @click="selected = 'company'"
-    >
-      <span class="reg-v2-card-num">02</span>
-      <img class="reg-v2-card-icon reg-v2-card-icon--sm" src="/figma-icons/users-round.svg" alt="" />
-      <h2>Есть компания</h2>
-      <p>Юрлицо и команда</p>
-    </button>
-  </div>
-
-  <p v-if="error" class="reg-v2-error">{{ error }}</p>
-
-  <div class="reg-v2-actions">
-    <NuxtLink class="reg-v2-btn reg-v2-btn--ghost" to="/onboarding/role">← НАЗАД</NuxtLink>
-    <button class="reg-v2-btn reg-v2-btn--primary" type="button" :disabled="!selected || pending" @click="continueNext">
-      {{ pending ? 'СОХРАНЯЕМ…' : 'ПРОДОЛЖИТЬ  →' }}
-    </button>
+    <div class="row row--end" style="margin-top: 24px">
+      <NuxtLink to="/onboarding/role" class="btn btn--grey">← Назад</NuxtLink>
+      <button class="btn" :class="{ 'is-loading': busy }" type="button" :disabled="!selected" @click="next">
+        Продолжить <UiIcon name="arrow" :size="16" class="arrow" />
+      </button>
+    </div>
   </div>
 </template>

@@ -1,33 +1,39 @@
-# Frontend
+# Frontend «Ключ»
 
-Ветка: `front`. Контракт: `../docs/api.md`, `../docs/openapi.yaml`, `../docs/integration.md`.
-
-## API
-
-По умолчанию — **production**:
-
-```
-NUXT_PUBLIC_API_BASE=https://www.dartyr.fun/sintez/api/v1
-```
-
-| | URL |
-|--|-----|
-| Swagger | https://www.dartyr.fun/sintez/docs |
-| OpenAPI | https://www.dartyr.fun/sintez/openapi.json |
-
-Локальные stubs: в `.env` поставьте `http://localhost:8000/api/v1`.
-
-Клиент: `composables/useApi.ts` (JWT + refresh).  
-Уже через API: auth, onboarding, tasks (list/create/patch/ai-review/publish).  
-Остальное — `mocks/` с fallback. Типы: `types/models.ts`.
+Ветка: `front`. Nuxt 4 (SPA, `ssr: false`), Vue 3, Pinia. Контракт API: `../docs/api.md`, живая схема — `https://www.dartyr.fun/sintez/openapi.json`.
 
 ```bash
 cd frontend
-cp .env.example .env
 npm install
-npm run dev
+npm run dev            # http://localhost:3000
 ```
 
-Деплой фронта: **Vercel** (задайте `NUXT_PUBLIC_API_BASE` в env проекта).
+API по умолчанию — задеплоенный бэкенд `https://www.dartyr.fun/sintez/api/v1`.
+Для локального бэка: `NUXT_PUBLIC_API_BASE=http://localhost:8000/api/v1 npm run dev` (см. `.env.example`).
+CORS бэка пускает `http://localhost:3000` и `https://keyru.vercel.app`.
 
-Фазы и ownership: [`docs/frontend-phases.md`](../docs/frontend-phases.md).
+Демо-аккаунты (пароль `demo1234`): `demo@example.com` — предприниматель, `maxim@example.com` — разработчик с ключом.
+
+## Устройство
+
+| Папка | Что внутри |
+|-------|------------|
+| `composables/useApi.ts` | `api()` — fetch с Bearer-токеном, авто-refresh на 401, ошибки `{detail, code}` → `ApiError` с русским текстом |
+| `stores/` | `auth` (JWT + пользователь, онбординг), `tasks`, `developer`, `keys`, `pilots`, `notifications` — всё на реальном API |
+| `middleware/auth.global.ts` | публичные страницы, порядок онбординга, доступ к кабинетам по роли |
+| `layouts/` | `default` (лендинг), `auth` (вход и онбординг с шагами), `entrepreneur`, `developer` |
+| `components/ui/` | дизайн-система: `Hero`, `StatTile`, `Seg`, `CountUp`, `Countdown`, `Skeleton`, `ToastHost` |
+| `components/domain/` | `MatchRow`, `RoleSwap`, `PilotCard`, `CompetenceList`, `ReviewProgress`, `Notifications` |
+| `utils/` | подписи статусов, шаги конструктора ТЗ, вопросы рокировки |
+
+Анимации без библиотек: переходы страниц, `v-reveal` (появление при скролле), выезд строк заголовков, счётчики `UiCountUp`, живые таймеры ключей, скелетоны; всё отключается при `prefers-reduced-motion`.
+
+## Сценарий
+
+1. Регистрация / вход (пароль или magic link `/auth/magic?token=`) → роль → формат → Госуслуги (для компании, обмен имитируется).
+2. Разработчик: проверка кода (GitHub или ZIP) → профиль компетенций.
+3. Предприниматель: конструктор ТЗ в 5 шагов или загрузка DOCX/TXT → AI-вердикт → публикация → подбор.
+4. Рокировка ролей (обе стороны отвечают «на месте другого») → пилот с KPI.
+5. Разработчик отправляет результат → предприниматель подтверждает KPI → разработчик получает ключ на боль (14 дней).
+
+Макет: Figma «Ключ» (экспорт — `Untitled.pdf`, в репозиторий не кладём).

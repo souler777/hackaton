@@ -1,102 +1,248 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'developer' })
+useHead({ title: 'Кабинет разработчика — Ключ' })
 
-import { mockOrders } from '~/mocks/orders'
-
-const developer = useDeveloperStore()
+const auth = useAuthStore()
+const dev = useDeveloperStore()
 const keys = useKeysStore()
+const pilots = usePilotsStore()
+const loading = ref(true)
 
-const hero = computed(() => [...mockOrders].sort((a, b) => b.matchPercent - a.matchPercent)[0])
-
-const accessLabel = computed(() => {
-  if (!hero.value) return 'КЛЮЧ СВОБОДЕН'
-  const a = keys.accessFor(hero.value.taskId, developer.meId)
-  if (a === 'exclusive-you') return 'ВАШ КЛЮЧ'
-  if (a === 'locked-by-other') return 'КЛЮЧ ЗАНЯТ'
-  return 'КЛЮЧ СВОБОДЕН'
+onMounted(async () => {
+  try {
+    await Promise.all([dev.fetchMe(), dev.fetchOrders(), keys.fetchMine(), pilots.fetchAll(), dev.fetchDigest()])
+  } catch (e) {
+    useToast().error(e)
+  } finally {
+    loading.value = false
+  }
 })
 
-const firstName = computed(() => (developer.me?.name || 'Максим').split(' ')[0])
-
-const dateLabel = computed(() =>
-  new Date()
-    .toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
-    .toUpperCase(),
+/** a recommendation only for a real match: open or ours, and at least 30% */
+const best = computed(
+  () =>
+    [...dev.orders]
+      .filter((o) => o.access !== 'locked-by-other' && o.matchPercent >= 30)
+      .sort((a, b) => b.matchPercent - a.matchPercent)[0],
 )
-
-const activeKey = computed(() => keys.activeFor(developer.meId)[0] || keys.keys[0])
+const key = computed(() => keys.myActive[0])
+const topCat = computed(() => [...dev.categories].sort((a, b) => b.score - a.score)[0])
+const strong = computed(() => dev.orders.filter((o) => o.matchPercent >= 50 && o.access !== 'locked-by-other').length)
+/** sparkline-like bars: match % of the feed */
+const bars = computed(() => dev.orders.slice(0, 8).map((o) => Math.max(12, Math.round(o.matchPercent))))
+const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pending').slice(0, 3))
 </script>
 
 <template>
-  <div>
-    <section class="hero-row">
+  <div class="page">
+    <section class="card card--dark card--hero dh">
       <div>
-        <div class="eyebrow">КАБИНЕТ РАЗРАБОТЧИКА · {{ dateLabel }}</div>
-        <h1>{{ firstName }},<br />есть совпадение.</h1>
+        <p class="eyebrow" style="color: #8fb0ff">✦ AI обновил подборку</p>
+        <h1 class="display title-in">
+          <span><span>{{ auth.firstName || dev.me?.name?.split(' ')[0] || 'Привет' }},</span></span>
+          <span><span>{{ best ? 'есть совпадение' : 'ищем совпадения' }}</span></span>
+        </h1>
       </div>
-      <div class="match-score">
-        <span>AI / MATCH</span>
-        <b>{{ hero?.matchPercent ?? 94 }}</b>
-        <small>% СООТВЕТСТВИЯ</small>
+      <div class="dh__tiles stagger">
+        <NuxtLink to="/developer/profile" class="dh__tile dh__tile--light" aria-label="Доказательства"><UiIcon name="doc" :size="34" /></NuxtLink>
+        <NuxtLink to="/developer/categories" class="dh__tile dh__tile--white" aria-label="Компетенции"><UiIcon name="spark" :size="34" /></NuxtLink>
+        <span class="dh__tile dh__tile--blue">AI</span>
+        <div class="dh__tile dh__tile--white dh__match">
+          <span class="caps" style="font-size: 9px">AI / Match</span>
+          <span class="num text-accent" style="font-size: 34px">{{ best ? Math.round(best.matchPercent) : 0 }}%</span>
+        </div>
       </div>
     </section>
 
-    <section class="developer-grid">
-      <article v-if="hero" class="recommended white-panel">
-        <div class="panel-head">
-          <span>РЕКОМЕНДОВАННАЯ ПРОБЛЕМА</span>
-          <span class="status success">НОВАЯ</span>
+    <TransitionGroup name="list" tag="div" class="stack">
+      <NuxtLink v-for="s in dev.pendingSwaps" :key="s.refId!" :to="`/developer/swaps/${s.refId}`" class="card card--ice row row--between swap">
+        <div class="row">
+          <span class="swap__icon"><UiIcon name="swap" /></span>
+          <div>
+            <p class="caps text-accent" style="margin: 0">Рокировка ждёт вас</p>
+            <p style="margin: 2px 0 0; font-weight: 600">{{ s.text }}</p>
+          </div>
         </div>
-        <div class="big-index">01—</div>
-        <h2>{{ hero.title }}</h2>
-        <p>{{ hero.pain }}</p>
-        <div class="task-meta">
-          <span>{{ hero.budget }}</span>
-          <span>{{ hero.deadline }}</span>
-          <span>{{ accessLabel }}</span>
-        </div>
-        <NuxtLink class="black-btn" to="/developer/orders">
-          ИЗУЧИТЬ ПРОБЛЕМУ
-          <UiPixelIcon name="arrow" :size="18" />
+        <span class="btn btn--sm">Ответить →</span>
+      </NuxtLink>
+    </TransitionGroup>
+
+    <UiSkeleton v-if="loading" :rows="2" :height="220" />
+    <template v-else>
+      <div class="grid-side">
+        <section v-if="best" v-reveal class="card tile">
+          <div>
+            <p class="eyebrow eyebrow--accent">Новая рекомендация</p>
+            <h2 class="display display--md text-accent" style="font-size: clamp(28px, 4vw, 52px)">{{ best.title }}</h2>
+            <p class="lead" style="margin-top: 14px">{{ best.industry }} / {{ best.pain }}</p>
+          </div>
+          <div>
+            <p class="caps" style="margin: 18px 0">
+              {{ best.budget }} &nbsp;&nbsp; {{ best.deadline }} &nbsp;&nbsp; {{ best.access === 'exclusive-you' ? 'ваш ключ' : 'ключ свободен' }}
+            </p>
+            <NuxtLink :to="`/developer/orders/${best.id}`" class="btn btn--dark">Изучить проблему →</NuxtLink>
+          </div>
+        </section>
+        <UiEmpty v-else title="Совпадений пока нет" text="Добавьте доказательства опыта — AI начнёт подбирать задачи." icon="search">
+          <NuxtLink to="/developer/profile" class="btn">Добавить опыт</NuxtLink>
+        </UiEmpty>
+
+        <NuxtLink v-if="key" v-reveal="1" to="/developer/keys" class="card card--blue card--hover tile">
+          <p class="eyebrow">Активный ключ · № {{ key.id.slice(-4).toUpperCase() }}</p>
+          <UiIcon name="key" :size="56" class="key-ico" />
+          <p class="caps" style="margin: 0">{{ key.painLabel }}</p>
+          <div class="dh__timer">
+            <UiCountdown :to="key.expiresAt" compact />
+          </div>
         </NuxtLink>
-      </article>
+        <section v-else v-reveal="1" class="card card--blue tile">
+          <p class="eyebrow">Ключ</p>
+          <UiIcon name="key" :size="56" class="key-ico" />
+          <p style="margin: 0">Закройте пилот по KPI — получите эксклюзивный ключ на боль на 14 дней.</p>
+        </section>
+      </div>
 
-      <article class="key-feature" @click="navigateTo('/developer/keys')">
-        <div class="key-top">
-          <span class="status">АКТИВНЫЙ КЛЮЧ</span>
-          <span>№ {{ activeKey?.id || 'K-0482' }}</span>
-        </div>
-        <div class="giant-key"><UiPixelIcon name="key" :size="110" /></div>
-        <p>
-          {{ activeKey?.painLabel || 'АВТОМАТИЗАЦИЯ' }}<br />
-          {{ activeKey?.industry || 'ОБРАБОТКИ ЗАЯВОК' }}
-        </p>
-        <div class="timer">
-          <small>ОСТАЛОСЬ</small>
-          <b>{{ activeKey?.daysLeft ?? 14 }}</b>
-          <span>ДНЕЙ</span>
-        </div>
-      </article>
+      <div class="grid-side">
+        <section v-reveal="2" class="card card--dark">
+          <p class="eyebrow">Статистика / сейчас</p>
+          <div class="grid-2">
+            <div class="inset dh__stat">
+              <span class="caps" style="font-size: 14px">{{ strong }} {{ plural(strong, ['сильное совпадение', 'сильных совпадения', 'сильных совпадений']) }}</span>
+              <div class="dh__bars">
+                <i v-for="(b, i) in bars" :key="i" :style="{ height: `${b}%`, animationDelay: `${i * 60}ms` }" />
+              </div>
+            </div>
+            <div class="inset dh__stat" style="justify-content: center; align-items: center">
+              <span class="caps" style="font-size: 14px">{{ pilots.running.length }} {{ plural(pilots.running.length, ['пилот', 'пилота', 'пилотов']) }} в работе</span>
+            </div>
+          </div>
+          <ul v-if="digest.length" class="list" style="margin-top: 10px">
+            <li v-for="d in digest" :key="d.text" class="small" style="padding: 10px 0">✦ {{ d.text }}</li>
+          </ul>
+        </section>
 
-      <article class="stats-panel dark-panel">
-        <div class="panel-head">
-          <span>СТАТИСТИКА / 30 ДНЕЙ</span>
-          <UiPixelIcon name="chart" />
-        </div>
-        <div class="stats-row"><b>8</b><span>НОВЫХ<br />СОВПАДЕНИЙ</span></div>
-        <div class="stats-row"><b>3</b><span>ЗАЯВКИ<br />НА ПИЛОТ</span></div>
-        <div class="sparkline"><i /><i /><i /><i /><i /><i /><i /><i /></div>
-      </article>
-
-      <article class="expertise-mini">
-        <span>МОЯ ЭКСПЕРТИЗА</span>
-        <h3>AI-интеграции</h3>
-        <strong>ПРОДВИНУТЫЙ / 86</strong>
-        <div class="block-meter">
-          <i v-for="n in 10" :key="n" :class="{ on: n <= 9 }" />
-        </div>
-        <NuxtLink to="/developer/categories">ВСЕ КАТЕГОРИИ →</NuxtLink>
-      </article>
-    </section>
+        <NuxtLink v-reveal="3" to="/developer/categories" class="card card--grey card--hover tile">
+          <div class="card__top">
+            <p class="eyebrow eyebrow--accent">Моя экспертиза</p>
+            <span class="card__icon"><UiIcon name="shield" /></span>
+          </div>
+          <template v-if="topCat">
+            <h3 class="h2" style="font-size: 26px">{{ topCat.name }}</h3>
+            <p class="caps" style="margin: 0 0 12px">{{ VERDICT[topCat.verdict] }} / {{ Math.round(topCat.score) }}</p>
+            <div class="bar"><span :style="{ width: `${topCat.score}%` }" /></div>
+          </template>
+          <p v-else class="muted">Категорий пока нет</p>
+          <p class="caps" style="margin: 16px 0 0">Все категории →</p>
+        </NuxtLink>
+      </div>
+    </template>
   </div>
 </template>
+
+<style scoped>
+.dh {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 24px;
+  align-items: center;
+}
+
+.dh__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.dh__tile {
+  display: grid;
+  place-items: center;
+  min-height: 96px;
+  border-radius: 16px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 600;
+  transition: transform 0.35s var(--ease);
+}
+
+.dh__tile:hover {
+  transform: translateY(-3px) rotate(-1deg);
+}
+
+.dh__tile--light {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dh__tile--white {
+  background: #fff;
+  color: var(--accent);
+}
+
+.dh__tile--blue {
+  background: var(--accent);
+  color: #fff;
+}
+
+.dh__match {
+  align-content: center;
+  justify-items: start;
+  padding: 0 14px;
+  color: var(--ink);
+}
+
+.swap__icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+}
+
+.key-ico {
+  stroke-width: 2.4;
+  animation: float 4s ease-in-out infinite;
+}
+
+.dh__timer {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--accent-ink);
+}
+
+.dh__stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 130px;
+}
+
+.dh__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 56px;
+}
+
+.dh__bars i {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  background: #6d97ff;
+  transform-origin: bottom;
+  animation: bar-up 0.8s var(--ease) both;
+}
+
+@keyframes bar-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@media (max-width: 860px) {
+  .dh {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

@@ -1,71 +1,66 @@
 <script setup lang="ts">
+import type { UserRole } from '~/types/models'
+
 definePageMeta({ layout: 'auth' })
+useHead({ title: 'Выбор роли — Ключ' })
 
 const auth = useAuthStore()
-const route = useRoute()
-const selected = ref<'entrepreneur' | 'developer' | null>(auth.role)
+/** the server locks the role once it is saved */
+const locked = computed(() => Boolean(auth.role))
+const selected = ref<UserRole | null>(auth.role || auth.pendingRole)
 
-onMounted(() => {
-  const q = route.query.role
-  if (q === 'entrepreneur' || q === 'developer') {
-    selected.value = q
-  }
-})
+const options = [
+  { role: 'entrepreneur' as const, n: '01', icon: 'doc', title: 'Предприниматель', text: 'Ищу решение для бизнеса.' },
+  { role: 'developer' as const, n: '02', icon: 'grid', title: 'Разработчик', text: 'Решаю задачи бизнеса.' },
+]
 
-function pick(role: 'entrepreneur' | 'developer') {
+function pick(role: UserRole) {
+  if (locked.value) return
   selected.value = role
+  auth.pendingRole = role
 }
 
-function continueNext() {
+function next() {
   if (!selected.value) return
-  auth.setRole(selected.value)
+  auth.pendingRole = selected.value
   navigateTo('/onboarding/format')
 }
 </script>
 
 <template>
-  <p class="reg-v2-kicker">НАЧАЛО РАБОТЫ</p>
-  <h1 class="reg-v2-title">Выберите<br />свою роль</h1>
+  <div>
+    <p class="eyebrow">Начало работы</p>
+    <h1 class="display title-in"><span><span>Выберите</span></span><span><span>свою роль</span></span></h1>
 
-  <div class="reg-v2-cards">
-    <button
-      type="button"
-      class="reg-v2-card"
-      :class="{ 'is-selected': selected === 'entrepreneur' }"
-      @click="pick('entrepreneur')"
-    >
-      <div class="reg-v2-card-head">
-        <span class="reg-v2-card-num">01</span>
-        <img class="reg-v2-card-icon" src="/figma-icons/building-2.svg" alt="" />
-      </div>
-      <h2>Предприниматель</h2>
-      <p>Ищу решение для бизнеса.</p>
-      <span class="reg-v2-card-cta">
-        {{ selected === 'entrepreneur' ? 'ВЫБРАНО' : 'ВЫБРАТЬ' }} →
-      </span>
-    </button>
+    <div class="grid-2 stagger" style="margin-top: 36px">
+      <button
+        v-for="o in options"
+        :key="o.role"
+        type="button"
+        class="choice"
+        :class="{ 'is-active': selected === o.role }"
+        :disabled="locked && selected !== o.role"
+        :aria-pressed="selected === o.role"
+        @click="pick(o.role)"
+      >
+        <span class="choice__top">
+          {{ o.n }}
+          <UiIcon :name="o.icon" :size="30" />
+        </span>
+        <h3>{{ o.title }}</h3>
+        <p>{{ o.text }}</p>
+        <span class="choice__cta">{{ selected === o.role ? 'Выбрано →' : 'Выбрать →' }}</span>
+      </button>
+    </div>
 
-    <button
-      type="button"
-      class="reg-v2-card"
-      :class="{ 'is-selected': selected === 'developer' }"
-      @click="pick('developer')"
-    >
-      <div class="reg-v2-card-head">
-        <span class="reg-v2-card-num">02</span>
-        <img class="reg-v2-card-icon" src="/figma-icons/code-xml.svg" alt="" />
-      </div>
-      <h2>Разработчик</h2>
-      <p>Решаю задачи бизнеса.</p>
-      <span class="reg-v2-card-cta">
-        {{ selected === 'developer' ? 'ВЫБРАНО' : 'ВЫБРАТЬ' }} →
-      </span>
-    </button>
-  </div>
+    <p v-if="locked" class="form-note" style="margin-top: 16px">
+      Роль уже закреплена за аккаунтом. Для другой роли нужен отдельный аккаунт.
+    </p>
 
-  <div class="reg-v2-actions">
-    <button class="reg-v2-btn reg-v2-btn--primary" type="button" :disabled="!selected" @click="continueNext">
-      ПРОДОЛЖИТЬ  →
-    </button>
+    <div class="row row--end" style="margin-top: 24px">
+      <button class="btn" type="button" :disabled="!selected" @click="next">
+        Продолжить <UiIcon name="arrow" :size="16" class="arrow" />
+      </button>
+    </div>
   </div>
 </template>
