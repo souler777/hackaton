@@ -68,7 +68,7 @@ async def request_link(session: AsyncSession, email: str, display_name: str | No
     result: dict = {"sent": True, "expiresInMinutes": s.MAGIC_LINK_TTL_MINUTES}
     if mailer.configured():
         try:
-            await mailer.send(email, *_letter(url, s.MAGIC_LINK_TTL_MINUTES))
+            await mailer.send(email, *_letter(url, token, s.MAGIC_LINK_TTL_MINUTES))
         except mailer.MailError:
             raise ApiError(502, "email_send_failed", "Не удалось отправить письмо. Попробуйте позже.")
     elif s.MAGIC_LINK_DEV_RETURN:
@@ -105,19 +105,23 @@ async def verify(session: AsyncSession, token: str) -> tuple[m.User, bool]:
     return user, created
 
 
-def _letter(url: str, ttl: int) -> tuple[str, str, str]:
+def _letter(url: str, token: str, ttl: int) -> tuple[str, str, str]:
+    """The letter carries the link and the bare code: the code goes to POST /auth/magic-link/verify (e.g. in Swagger)."""
     subject = "Вход в Сплав"
     text = (
         "Здравствуйте!\n\n"
         f"Чтобы продолжить регистрацию или войти, откройте ссылку (действует {ttl} минут):\n{url}\n\n"
+        f"Код подтверждения: {token}\n\n"
         "Если вы не запрашивали письмо, просто проигнорируйте его."
     )
     safe = html.escape(url, quote=True)
+    safe_token = html.escape(token)
     body = f"""<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;color:#111">
 <h2 style="margin:0 0 16px">Вход в Сплав</h2>
 <p>Нажмите кнопку, чтобы продолжить регистрацию или войти. Ссылка действует {ttl} минут и работает один раз.</p>
 <p style="margin:24px 0"><a href="{safe}" style="background:#111;color:#fff;padding:12px 20px;text-decoration:none;border-radius:6px">Продолжить</a></p>
 <p style="color:#666;font-size:13px">Если кнопка не работает, скопируйте ссылку:<br>{safe}</p>
+<p style="color:#666;font-size:13px">Код подтверждения:<br><code style="font-size:14px;color:#111;user-select:all">{safe_token}</code></p>
 <p style="color:#666;font-size:13px">Если вы не запрашивали письмо, просто проигнорируйте его.</p>
 </div>"""
     return subject, text, body

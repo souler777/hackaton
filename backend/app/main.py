@@ -1,10 +1,8 @@
 import logging
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
 
 from app.api.v1 import router as v1_router
 from app.core.config import Settings, get_settings
@@ -57,13 +55,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from app.services.ai import get_ai
 
         return {"status": "ok", "ai": get_ai().name}
-
-    magic_page = Path(__file__).parent / "web" / "magic.html"
-
-    @app.get("/magic", include_in_schema=False, response_class=HTMLResponse)
-    async def magic_test_page():
-        """Test landing for the magic link (MAGIC_LINK_URL) until the frontend page exists."""
-        return HTMLResponse(magic_page.read_text(encoding="utf-8"))
 
     return app
 

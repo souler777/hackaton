@@ -90,6 +90,10 @@ def test_with_smtp_letter_is_sent_and_link_hidden(api, monkeypatch):
     r = api.post("/auth/magic-link", json={"email": "mail@example.com"})
     assert r.status_code == 202 and r.json().get("devLink") is None
     assert sent["to"] == "mail@example.com" and "auth/magic?token=" in sent["text"] and "Продолжить" in sent["html"]
+    # The bare code is in the letter too, so the flow can be finished in Swagger.
+    token = sent["text"].split("auth/magic?token=")[1].split()[0]
+    assert f"Код подтверждения: {token}" in sent["text"] and token in sent["html"]
+    assert api.post("/auth/magic-link/verify", json={"token": token}).status_code == 200
 
 
 def test_smtp_failure_is_reported(api, monkeypatch):
@@ -100,8 +104,3 @@ def test_smtp_failure_is_reported(api, monkeypatch):
     monkeypatch.setattr(mailer, "send", broken)
     r = api.post("/auth/magic-link", json={"email": "fail@example.com"})
     assert r.status_code == 502 and r.json()["code"] == "email_send_failed"
-
-
-def test_test_landing_page_is_served(client):
-    r = client.get("/magic")
-    assert r.status_code == 200 and "magic-link/verify" in r.text
