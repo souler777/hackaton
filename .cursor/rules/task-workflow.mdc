@@ -1,0 +1,30 @@
+---
+description: Sync with souler777/hackaton before work and close every task with docs plus a Google-style commit
+alwaysApply: true
+---
+
+# Task workflow
+
+Repository: https://github.com/souler777/hackaton only.
+
+## Before a task
+
+1. `git fetch && git pull` on the working branch.
+2. Read new commits from other people (`souler777`, `ewsir247`) and the docs they changed.
+3. Stay inside the folder ownership in `docs/frontend-phases.md` and `docs/architecture.md`.
+
+## After a task
+
+1. Update `docs/` and the README when flows, ownership, API, or phases changed.
+2. Commit every intended file. Leave out `.env`, credentials, and `.DS_Store`.
+3. Google-style message, one task per commit:
+
+```
+feat(customer): add the task roadmap form
+feat(developer): show locked orders for a held key
+feat(api): grant a pain key on pilot confirm
+chore(frontend): scaffold the entrepreneur layout
+docs: record phase 1A folder ownership
+```
+
+4. Push to the remote branch and report the commit hash.
