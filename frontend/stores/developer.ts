@@ -8,6 +8,16 @@ import type {
   Proof,
 } from '~/types/models'
 
+/** One row per category name (an older backend could return duplicates); the highest score wins. */
+function uniqueByName(list: ExpertiseCategory[]) {
+  const best = new Map<string, ExpertiseCategory>()
+  for (const c of list) {
+    const prev = best.get(c.name)
+    if (!prev || c.score > prev.score) best.set(c.name, c)
+  }
+  return [...best.values()].sort((a, b) => b.score - a.score)
+}
+
 /** Developer cabinet: profile, proofs, expertise, code reviews, orders feed, digest. */
 export const useDeveloperStore = defineStore('developer', {
   state: () => ({
@@ -31,6 +41,7 @@ export const useDeveloperStore = defineStore('developer', {
   actions: {
     async fetchMe() {
       this.me = await api<DeveloperProfile>('/developers/me')
+      this.me.categories = uniqueByName(this.me.categories)
       this.categories = this.me.categories
       this.profiles[this.me.id] = this.me
       return this.me
@@ -56,11 +67,11 @@ export const useDeveloperStore = defineStore('developer', {
       this.proofs = this.proofs.filter((p) => p.id !== id)
     },
     async fetchCategories() {
-      this.categories = await api<ExpertiseCategory[]>('/developers/me/categories')
+      this.categories = uniqueByName(await api<ExpertiseCategory[]>('/developers/me/categories'))
       return this.categories
     },
     async recompute() {
-      this.categories = await api<ExpertiseCategory[]>('/developers/me/expertise/recompute', { method: 'POST' })
+      this.categories = uniqueByName(await api<ExpertiseCategory[]>('/developers/me/expertise/recompute', { method: 'POST' }))
       return this.categories
     },
     async fetchReviews() {
@@ -106,6 +117,7 @@ export const useDeveloperStore = defineStore('developer', {
     async profile(id: string, force = false) {
       if (!force && this.profiles[id]) return this.profiles[id]
       const p = await api<DeveloperProfile>(`/developers/${id}`, { auth: false })
+      p.categories = uniqueByName(p.categories)
       this.profiles[id] = p
       return p
     },

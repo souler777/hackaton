@@ -13,8 +13,8 @@ onMounted(async () => {
   if (!isDev.value) return
   loading.value = true
   try {
+    // the code review worker recomputes expertise itself — a second recompute here raced with it
     await dev.fetchMe()
-    await dev.recompute().catch(() => dev.categories)
   } finally {
     loading.value = false
   }
