@@ -1,6 +1,7 @@
 # Backend «Синтез»
 
 FastAPI + async SQLAlchemy 2. Контракт: [`../docs/openapi.yaml`](../docs/openapi.yaml), [`../docs/api.md`](../docs/api.md), правила продукта: [`../docs/domain.md`](../docs/domain.md), [`../docs/product.md`](../docs/product.md).
+Описание всех эндпоинтов и функций: [FUNCTIONS.md](./FUNCTIONS.md).
 Соответствие контракту проверяет тест `tests/test_contract.py` (все пути и методы, коды ответов, поля, enum).
 
 ## Запуск
