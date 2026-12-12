@@ -4,15 +4,20 @@ import type { StepMeta } from '~/mocks/ai'
 const props = defineProps<{
   steps: StepMeta[]
   currentIndex: number
+  /** farthest step the user has reached (inclusive) */
+  maxReached?: number
 }>()
 
 const emit = defineEmits<{
   select: [index: number]
 }>()
 
+const unlocked = computed(() =>
+  Math.max(props.currentIndex, props.maxReached ?? props.currentIndex),
+)
+
 function onSelect(index: number) {
-  // allow going back to any previous/current step; future steps only if already visited via currentIndex
-  if (index <= props.currentIndex) emit('select', index)
+  if (index <= unlocked.value) emit('select', index)
 }
 </script>
 
@@ -26,9 +31,10 @@ function onSelect(index: number) {
       :class="{
         'stepper__item--active': i === currentIndex,
         'stepper__item--done': i < currentIndex,
-        'stepper__item--todo': i > currentIndex,
+        'stepper__item--todo': i > unlocked,
       }"
-      :disabled="i > currentIndex"
+      :disabled="i > unlocked"
+      :aria-current="i === currentIndex ? 'step' : undefined"
       @click="onSelect(i)"
     >
       <span class="stepper__num">{{ String(i + 1).padStart(2, '0') }}</span>
@@ -42,6 +48,7 @@ function onSelect(index: number) {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   width: 100%;
+  margin-top: 8px;
   border: 1px solid #333;
   overflow: hidden;
 }

@@ -57,6 +57,7 @@ withDefaults(
 }
 .hint__title {
   margin: 0 0 18px;
+  color: #f5f5f2;
   font-size: 25px;
   font-weight: 600;
   line-height: 1.15;

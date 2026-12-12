@@ -70,6 +70,13 @@ const initials = computed(() => {
   flex-wrap: wrap;
 }
 
+.ent-nav :deep(.app-header__brand) {
+  flex-shrink: 0;
+  height: 50px;
+  padding: 0 16px 0 8px;
+  letter-spacing: 0.12em;
+}
+
 .ent-nav__links {
   display: flex;
   flex: 1;

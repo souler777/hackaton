@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { roadmapSteps, type RoadmapStep } from '~/mocks/ai'
+import { roadmapSteps } from '~/mocks/ai'
 import RoadmapStepper from '~/components/domain/task/RoadmapStepper.vue'
 import AiHintPanel from '~/components/domain/task/AiHintPanel.vue'
 
@@ -68,7 +68,8 @@ watch(
     const n = Number(s)
     if (!Number.isFinite(n)) return
     const idx = Math.min(Math.max(n - 1, 0), roadmapSteps.length - 1)
-    if (idx <= maxReached.value) stepIndex.value = idx
+    maxReached.value = Math.max(maxReached.value, idx)
+    stepIndex.value = idx
   },
   { immediate: true },
 )
@@ -80,7 +81,7 @@ function syncStepQuery() {
 }
 
 onMounted(() => {
-  if (!taskId.value) {
+  if (!taskId.value || !tasks.byId(taskId.value)) {
     const created = tasks.createDraft()
     navigateTo(`/entrepreneur/tasks/roadmap?id=${created.id}&step=1`, { replace: true })
     return
@@ -138,6 +139,7 @@ function publish(force = false) {
     <RoadmapStepper
       :steps="roadmapSteps"
       :current-index="stepIndex"
+      :max-reached="maxReached"
       @select="goTo"
     />
 
@@ -178,7 +180,7 @@ function publish(force = false) {
         :title="current.aiTitle"
         :body="current.aiBody"
         :tags="current.tags"
-        :hints="task.aiFlags"
+        :hints="stepIndex === roadmapSteps.length - 1 ? task.aiFlags : []"
         :unrealistic="task.unrealistic && stepIndex === roadmapSteps.length - 1"
       />
     </div>
@@ -194,9 +196,9 @@ function publish(force = false) {
         >
           Опубликовать всё равно
         </button>
-        <button class="btn" type="button" @click="next">
+        <button class="btn ctor__next" type="button" @click="next">
           {{ stepIndex === roadmapSteps.length - 1 ? 'Опубликовать' : 'Следующий шаг' }}
-          <img src="~/assets/brand/arrow.svg" alt="" width="18" height="18" />
+          <span aria-hidden="true">→</span>
         </button>
       </div>
     </div>
@@ -218,6 +220,7 @@ function publish(force = false) {
   color: #111;
   min-height: 430px;
   padding: 32px 35px 28px;
+  border-radius: 0;
 }
 
 .ctor__step {
@@ -278,6 +281,8 @@ function publish(force = false) {
   border: 1px solid #999;
   border-radius: 99px;
   color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .ctor__enough--on {
@@ -303,6 +308,12 @@ function publish(force = false) {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
+}
+
+.ctor__next {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  gap: 10px;
 }
 
 @media (max-width: 960px) {
