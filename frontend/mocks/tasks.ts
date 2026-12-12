@@ -1,4 +1,47 @@
 import type { Task } from '~/types/models'
 
 /** [Customer] */
-export const mockTasks: Task[] = []
+export const mockTasks: Task[] = [
+  {
+    id: 'task-1',
+    title: 'Авторазбор претензий клиентов',
+    industry: 'ритейл',
+    pain: 'долгий ручной разбор жалоб в поддержке',
+    constraints: '1 неделя, без доступа к ПДн, интеграция с CRM',
+    expectedResult: 'черновик классификатора обращений',
+    kpi: 'accuracy ≥ 80% на 50 размеченных кейсах',
+    status: 'matching',
+    aiFlags: ['уточните объём истории обращений'],
+    unrealistic: false,
+    entrepreneurId: 'u-ent-1',
+    painId: 'pain-claims-retail',
+  },
+  {
+    id: 'task-2',
+    title: 'Прогноз остатков на складе',
+    industry: 'логистика',
+    pain: 'пересорт и дефицит по SKU',
+    constraints: 'бюджет до 150 тыс., данные Excel',
+    expectedResult: 'пилот прогноза на 2 категории',
+    kpi: 'MAPE ≤ 15% на тестовой выборке 30 дней',
+    status: 'in_pilot',
+    aiFlags: [],
+    unrealistic: false,
+    entrepreneurId: 'u-ent-1',
+    painId: 'pain-stock-logistics',
+  },
+  {
+    id: 'task-3',
+    title: 'Черновик ТЗ: чат-бот для HR',
+    industry: 'hr',
+    pain: 'очередь вопросов новичков к HR',
+    constraints: '',
+    expectedResult: '',
+    kpi: '',
+    status: 'draft',
+    aiFlags: ['не задан KPI', 'нет ограничений по сроку'],
+    unrealistic: true,
+    entrepreneurId: 'u-ent-1',
+    painId: 'pain-hr-bot',
+  },
+]

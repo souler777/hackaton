@@ -20,6 +20,8 @@ export interface Task {
   aiFlags: string[]
   unrealistic?: boolean
   entrepreneurId: string
+  /** Stable pain id for key matching */
+  painId?: string
 }
 
 export interface Pilot {
