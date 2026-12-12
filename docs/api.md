@@ -122,6 +122,22 @@ AFK: нет `touch` ~5 дней по эксклюзивным заказам →
 
 На прототипе без подписки можно отдавать 402/403 `{ code: "subscription_required" }` или урезанный мок.
 
+## Code review (проверка проектов разработчика)
+
+| Method | Path | Кто | Notes | Response |
+|--------|------|-----|-------|----------|
+| POST | `/code-reviews` | developer | `{ githubUrl, consent: true, proofId? }` — публичный GitHub | `202 CodeReview` |
+| POST | `/code-reviews/upload` | developer | multipart: `file` (ZIP), `consent`, `proofId?` | `202 CodeReview` |
+| GET | `/code-reviews/{id}` | все, без токена | статус и прогресс, по готовности — полный отчёт | `CodeReview` |
+| GET | `/developers/me/code-reviews` | developer | мои проверки без тела отчёта | `CodeReview[]` |
+| GET | `/developers/{id}/code-reviews` | все, без токена | готовые проверки разработчика | `CodeReview[]` |
+
+Статусы: `queued → fetching → analyzing → reviewing → done | failed`; фронт опрашивает `GET /code-reviews/{id}` и показывает `stage` и `progress`.
+Отчёт публичный. Код только читается (не запускается); без `consent: true` → `400 consent_required`; одна проверка за раз → `409 review_in_progress`.
+Модели: архитектура — Kimi, ревью файлов — DeepSeek, перепроверка находок — GLM (Infron); текст для бизнеса — GigaChat (`AI_PROVIDER=gigachat`).
+Баллы считает сервер по фактам и подтверждённым находкам, не модель. Готовый отчёт добавляет доказательство в компетенции разработчика.
+Ошибки при загрузке кода приходят в `errorCode`: `repo_not_found`, `ref_not_found`, `github_rate_limited`, `archive_too_large`, `bad_archive`, `no_source`, `interrupted`, `review_failed`.
+
 ## Notifications
 
 | Method | Path | Response |

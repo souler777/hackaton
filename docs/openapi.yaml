@@ -17,6 +17,7 @@ tags:
   - name: notifications
   - name: role-swaps
   - name: ai
+  - name: code-reviews
 paths:
   /auth/register:
     post:
@@ -787,6 +788,100 @@ paths:
         '200':
           description: OK
 
+  /code-reviews:
+    post:
+      tags: [code-reviews]
+      summary: Start a review of a public GitHub repository (developer)
+      description: >
+        Ставит проверку в очередь (одна за раз). Код только читается, не запускается.
+        Нужен consent=true: код уходит на AI-анализ во внешние модели (Infron).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeReviewCreate'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeReview'
+        '400':
+          description: consent_required | bad_github_url
+        '409':
+          description: review_in_progress
+  /code-reviews/upload:
+    post:
+      tags: [code-reviews]
+      summary: Start a review of an uploaded ZIP (developer)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, consent]
+              properties:
+                file: { type: string, format: binary }
+                consent: { type: boolean }
+                proofId: { type: string }
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeReview'
+        '400':
+          description: consent_required | bad_archive
+        '413':
+          description: archive_too_large
+  /code-reviews/{id}:
+    get:
+      tags: [code-reviews]
+      security: []
+      summary: Public — status while running, full report when done
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeReview'
+  /developers/me/code-reviews:
+    get:
+      tags: [code-reviews]
+      summary: My reviews (without the report body)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CodeReview'
+  /developers/{id}/code-reviews:
+    get:
+      tags: [code-reviews]
+      security: []
+      summary: Public — finished reviews of a developer (without the report body)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CodeReview'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -860,6 +955,42 @@ components:
           properties:
             user:
               $ref: '#/components/schemas/User'
+    CodeReviewCreate:
+      type: object
+      required: [githubUrl, consent]
+      properties:
+        githubUrl: { type: string, description: 'https://github.com/owner/repo или .../tree/ветка' }
+        proofId: { type: string }
+        consent: { type: boolean }
+    CodeReview:
+      type: object
+      required: [id, developerId, source, name, status, stage, progress, createdAt]
+      properties:
+        id: { type: string }
+        developerId: { type: string }
+        proofId: { type: string, nullable: true }
+        source: { type: string, enum: [github, upload] }
+        repoUrl: { type: string, nullable: true }
+        name: { type: string }
+        commit: { type: string, nullable: true }
+        status: { type: string, enum: [queued, fetching, analyzing, reviewing, done, failed] }
+        stage: { type: string, description: Человекочитаемый этап для прогресс-бара }
+        progress: { type: integer, minimum: 0, maximum: 100 }
+        errorCode: { type: string, nullable: true }
+        error: { type: string, nullable: true }
+        overallScore: { type: integer, nullable: true }
+        level: { type: string, enum: [junior, middle, senior], nullable: true }
+        report:
+          type: object
+          nullable: true
+          description: >
+            passport, summary {purpose, overview, architecture, modules, businessSummary},
+            scores {overall, level, confidence, dimensions[]}, strengths[], findings[],
+            security {secrets[], vulnerabilities[]}, hotspots[], metrics, techDebtHours,
+            productionReadiness[], authenticity, platform {expertise[], similarOrders[]},
+            recommendations[], models. Полное описание — backend/FUNCTIONS.md.
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time, nullable: true }
     MagicLinkRequest:
       type: object
       required: [email]
