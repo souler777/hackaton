@@ -1,9 +1,9 @@
 <template>
   <div>
-    <p class="eyebrow">Платформа «Синтез»</p>
+    <p class="eyebrow">Платформа «Сплав»</p>
     <h1 class="display">Боль → задача → пилот → ключ</h1>
     <p class="muted" style="max-width: 520px; line-height: 1.5">
-      Предприниматель формулирует KPI. Разработчик доказывает эффект. Один ключ на боль.
+      Сплав бизнеса и кода: предприниматель задаёт KPI, разработчик закрывает пилот, ключ на боль держит exclusive 30 дней.
     </p>
     <div class="row" style="margin-top: 32px">
       <NuxtLink class="btn" to="/auth/register">Регистрация</NuxtLink>

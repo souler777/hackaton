@@ -14,6 +14,8 @@ npm run dev
 
 Фазы и владение папками: [`docs/frontend-phases.md`](../docs/frontend-phases.md).
 
+Бренд в UI: **«Сплав»** (логотип в шапках). Фича «ключ на боль» — отдельно, название не путаем.
+
 ## Фаза 1B
 
 Экраны разработчика сверстаны по [Figma](https://www.figma.com/design/ylHPBBNlaYuEtBDwKntuGI/Untitled): кабинет, доказательства, компетенции, лента заказов (`open` / `exclusive-you` / `locked-by-other`), ключи, пилоты, публичный `/developers/[id]`, уведомления с бейджем.
