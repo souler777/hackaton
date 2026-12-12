@@ -21,6 +21,19 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
 
+    # Magic link sign-in (passwordless registration and login)
+    MAGIC_LINK_URL: str = "http://localhost:3000/auth/magic"  # frontend page that receives ?token=
+    MAGIC_LINK_TTL_MINUTES: int = 15
+    MAGIC_LINK_PER_HOUR: int = 5
+    # Without SMTP the link is returned in the response as devLink (testing only).
+    MAGIC_LINK_DEV_RETURN: bool = True
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 465
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    SMTP_SSL: bool = True  # True: implicit TLS (465); False: STARTTLS (587)
+
     AI_PROVIDER: Literal["mock", "infron"] = "mock"
     INFRON_API_KEY: str = ""
     INFRON_BASE_URL: str = "https://api.infron.ai/v1"

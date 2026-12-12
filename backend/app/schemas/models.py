@@ -56,8 +56,23 @@ class AuthResponse(TokenPair):
 
 class OnboardingPatch(BaseModel):
     role: UserRole
-    workFormat: WorkFormat
+    workFormat: Optional[WorkFormat] = None
     companyVerified: Optional[bool] = None
+
+
+class MagicLinkRequest(BaseModel):
+    email: EmailStr
+    displayName: Optional[str] = Field(default=None, max_length=200)
+
+
+class MagicLinkSent(BaseModel):
+    sent: bool
+    expiresInMinutes: int
+    devLink: Optional[str] = Field(default=None, description="Only when SMTP is not configured (testing).")
+
+
+class MagicLinkVerify(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
 
 
 # ---------- tasks ----------

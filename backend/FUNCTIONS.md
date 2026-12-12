@@ -34,10 +34,12 @@
 | Метод и путь | Кто | Что делает |
 |---|---|---|
 | `POST /auth/register` | — | Регистрация. Тело: `email`, `password` (6–128 символов), `displayName` (необязательно). Email приводится к нижнему регистру; пустое имя заменяется частью email до `@`. Ответ `201`: `{ user, accessToken, refreshToken }`. Повторный email → `409 email_taken`. |
-| `POST /auth/login` | — | Вход по `email` и `password`. Ответ как у регистрации. Неверные данные → `401 invalid_credentials`. |
+| `POST /auth/login` | — | Вход по `email` и `password`. Ответ как у регистрации. Неверные данные или аккаунт без пароля (создан по ссылке) → `401 invalid_credentials`. |
+| `POST /auth/magic-link` | — | **Регистрация по ссылке, шаг 1.** Тело: `email`, `displayName` (необязательно). На почту уходит письмо со ссылкой `MAGIC_LINK_URL?token=…`: действует 15 минут, работает один раз, при новом запросе старая ссылка перестаёт работать. Ответ `202 { sent, expiresInMinutes }` — одинаковый для нового и известного email, чтобы адреса нельзя было перебирать. Больше 5 писем в час на адрес → `429 too_many_requests`. Письмо не ушло → `502 email_send_failed`. **Без SMTP на сервере** (тестовый режим) письмо не отправляется, а ссылка приходит в поле `devLink`. |
+| `POST /auth/magic-link/verify` | — | **Шаг 2.** Тело: `{ token }` из ссылки. Новый email → создаётся аккаунт без пароля с `role: null`, дальше фронт показывает выбор типа аккаунта. Известный email → обычный вход. Ответ как у входа. Ошибки `400`: `magic_link_invalid` (нет такой или заменена новой), `magic_link_used`, `magic_link_expired`. |
 | `POST /auth/refresh` | — | Новая пара токенов по `refreshToken`. Access-токен вместо refresh не принимается → `401 invalid_refresh_token`. |
 | `GET /auth/me` | все | Текущий пользователь: `id, email, role, workFormat, companyVerified, displayName`. |
-| `PATCH /auth/me/onboarding` | все | Выбор роли и формата: `{ role, workFormat, companyVerified? }`. `companyVerified` (мок Госуслуг) учитывается только при `workFormat = company`, для `solo` всегда `false`. Для роли `developer` автоматически создаётся профиль разработчика. Смена уже выбранной роли → `409 role_locked`. |
+| `PATCH /auth/me/onboarding` | все | **Выбор типа аккаунта** (разработчик или работодатель) и формата: `{ role, workFormat?, companyVerified? }`. Роль можно сохранить отдельно на экране выбора, формат — следующим шагом. `companyVerified` (мок Госуслуг) учитывается только при `workFormat = company`, для `solo` всегда `false`. Для роли `developer` автоматически создаётся профиль разработчика. Смена уже выбранной роли → `409 role_locked`. |
 
 ### 2.2 Задачи (ТЗ) — только заказчик, только свои задачи
 
@@ -148,7 +150,7 @@
 
 | Шаг | Кто | Вызов |
 |---|---|---|
-| 1 | заказчик | `POST /auth/register` → `PATCH /auth/me/onboarding {role: entrepreneur}` |
+| 1 | заказчик | `POST /auth/magic-link {email}` → письмо → страница по ссылке: `POST /auth/magic-link/verify {token}` → выбор типа аккаунта: `PATCH /auth/me/onboarding {role: entrepreneur}` → формат: `PATCH … {role, workFormat}` |
 | 2 | заказчик | `POST /tasks` (или `/tasks/upload`) → `PATCH /tasks/{id}` по шагам roadmap → `POST /tasks/{id}/ai-review` |
 | 3 | заказчик | `POST /tasks/{id}/publish` (при `400 task_unrealistic` — исправить или `?force=true`) |
 | 4 | заказчик | `GET /tasks/{id}/matches` → `GET /developers/{id}` |
@@ -268,6 +270,16 @@
 | `notify(session, user_id, type, text)` | Создаёт уведомление пользователю. |
 | `notify_developer(session, developer_id, type, text)` | То же по id профиля разработчика. |
 
+### 5.7a Magic link и почта (`services/magic_links.py`, `services/mailer.py`)
+
+| Функция | Что делает |
+|---|---|
+| `magic_links.request_link(session, email, display_name)` | Проверяет лимит (5 писем в час на адрес), гасит прежние неиспользованные ссылки, создаёт одноразовый токен (в базе хранится только SHA-256), отправляет письмо. Без SMTP возвращает ссылку в `devLink` или отвечает `503`, если `MAGIC_LINK_DEV_RETURN=false`. |
+| `magic_links.verify(session, token)` | Проверяет токен (есть, не заменён, не использован, не истёк), помечает использованным; для нового email создаёт аккаунт без пароля с `role = null`. Возвращает пользователя и признак «создан». |
+| `magic_links.build_url(token)` | Ссылка для письма: `MAGIC_LINK_URL?token=…`. |
+| `mailer.configured()` | Настроена ли почта (`SMTP_HOST` и `SMTP_FROM`). |
+| `mailer.send(to, subject, text, html)` | Отправляет письмо через SMTP (SSL на 465 или STARTTLS на 587) в фоновом потоке; ошибка → `MailError`. |
+
 ### 5.8 Зависимости API (`api/deps.py`)
 
 | Функция | Что делает |
@@ -314,6 +326,10 @@
 | `AI_PROVIDER` | `mock` | `mock` или `infron` |
 | `INFRON_API_KEY` / `INFRON_BASE_URL` / `INFRON_MODEL` | — / `https://api.infron.ai/v1` / DeepSeek V4.1 Flash | Доступ к модели (ключ только на бэке) |
 | `INFRON_TIMEOUT_SECONDS` | `40` | Таймаут запроса к модели, после него ответ строит мок |
+| `MAGIC_LINK_URL` | `http://localhost:3000/auth/magic` | Страница фронта, куда ведёт ссылка из письма (получает `?token=`) |
+| `MAGIC_LINK_TTL_MINUTES` / `MAGIC_LINK_PER_HOUR` | `15` / `5` | Срок ссылки / писем в час на один email |
+| `MAGIC_LINK_DEV_RETURN` | `true` | Без SMTP отдавать ссылку в ответе (`devLink`) для тестов |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` / `SMTP_SSL` | пусто / `465` / … / `true` | Почтовый сервер для писем со ссылкой |
 | `KEY_TTL_DAYS` | `14` | Срок ключа |
 | `KEY_AFK_DAYS` / `KEY_AFK_GRACE_DAYS` | `5` / `1` | Предупреждение о неактивности / отзыв через N дней после него |
 | `TASK_TTL_DAYS` | `21` | Таймер смысла задачи |

@@ -19,7 +19,8 @@ class User(Base):
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("u"))
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
-    password_hash: Mapped[str] = mapped_column(String(100))
+    # None for accounts created through a magic link (no password).
+    password_hash: Mapped[str | None] = mapped_column(String(100))
     display_name: Mapped[str] = mapped_column(String(200))
     role: Mapped[str | None] = mapped_column(String(20))
     work_format: Mapped[str | None] = mapped_column(String(20))
@@ -187,6 +188,21 @@ class Key(Base):
         return not self.revoked and self.expires_at > clock.now()
 
 
+class MagicLink(Base):
+    """One-time sign-in link. Only the SHA-256 of the token is stored."""
+
+    __tablename__ = "magic_links"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("ml"))
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    display_name: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    superseded_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
 class Notification(Base):
     __tablename__ = "notifications"
 
@@ -208,5 +224,6 @@ __all__ = [
     "RoleSwap",
     "Pilot",
     "Key",
+    "MagicLink",
     "Notification",
 ]
