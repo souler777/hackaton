@@ -114,7 +114,7 @@ withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { t
 .logo:hover .logo__reveal,
 .logo:focus-visible .logo__reveal {
   grid-template-columns: 1fr;
-  margin-left: 4px;
+  margin-left: 1px;
 }
 
 .logo:hover .logo__word,
@@ -139,7 +139,7 @@ withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { t
 
   .logo__reveal {
     grid-template-columns: 1fr;
-    margin-left: 4px;
+    margin-left: 1px;
   }
 
   .logo__word {
