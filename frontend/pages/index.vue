@@ -722,7 +722,6 @@ function forDevelopers() {
   }
   .land__nav :deep(.logo--pill) {
     height: 40px;
-    padding: 0 14px 0 10px;
   }
   .land__login {
     padding: 0 8px;

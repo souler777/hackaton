@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** «Ключ»: контурный ромб. В шапке слово выезжает, когда ромб прокручивается. */
+/** «Ключ»: контурный ромб. На каждой странице слово выезжает, когда ромб прокручивается. */
 withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { to: '/' })
 </script>
 
@@ -30,7 +30,9 @@ withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { t
 .logo {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  width: max-content;
+  max-width: 100%;
+  gap: 0;
   font-family: var(--font-display);
   font-size: 15px;
   font-weight: 700;
@@ -39,14 +41,17 @@ withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { t
   white-space: nowrap;
 }
 
+.logo--pill,
+.logo--dark {
+  border-radius: var(--pill);
+  transition: padding 0.5s var(--ease);
+}
+
 .logo--pill {
   height: 46px;
   padding: 0 10px;
-  gap: 0;
-  border-radius: var(--pill);
   background: #fff;
   color: var(--ink);
-  transition: padding 0.5s var(--ease);
 }
 
 .logo--pill:hover,
@@ -56,10 +61,14 @@ withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { t
 
 .logo--dark {
   height: 40px;
-  padding: 0 18px 0 14px;
-  border-radius: var(--pill);
+  padding: 0 6px;
   background: var(--dark);
   color: #fff;
+}
+
+.logo--dark:hover,
+.logo--dark:focus-visible {
+  padding: 0 14px 0 8px;
 }
 
 .logo__mark {
@@ -84,16 +93,6 @@ withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { t
 
 .logo__reveal {
   display: grid;
-  grid-template-columns: 1fr;
-}
-
-.logo__word {
-  min-width: 0;
-  overflow: hidden;
-  text-transform: uppercase;
-}
-
-.logo--pill .logo__reveal {
   grid-template-columns: 0fr;
   margin-left: 0;
   transition:
@@ -101,7 +100,10 @@ withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { t
     margin-left 0.5s var(--ease);
 }
 
-.logo--pill .logo__word {
+.logo__word {
+  min-width: 0;
+  overflow: hidden;
+  text-transform: uppercase;
   opacity: 0;
   transform: translateX(-10px);
   transition:
@@ -109,14 +111,14 @@ withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { t
     transform 0.5s var(--ease);
 }
 
-.logo--pill:hover .logo__reveal,
-.logo--pill:focus-visible .logo__reveal {
+.logo:hover .logo__reveal,
+.logo:focus-visible .logo__reveal {
   grid-template-columns: 1fr;
   margin-left: 10px;
 }
 
-.logo--pill:hover .logo__word,
-.logo--pill:focus-visible .logo__word {
+.logo:hover .logo__word,
+.logo:focus-visible .logo__word {
   opacity: 1;
   transform: translateX(0);
 }
@@ -124,8 +126,9 @@ withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { t
 @media (prefers-reduced-motion: reduce) {
   .logo__mark,
   .logo--pill,
-  .logo--pill .logo__reveal,
-  .logo--pill .logo__word {
+  .logo--dark,
+  .logo__reveal,
+  .logo__word {
     transition: none;
   }
 
@@ -134,12 +137,12 @@ withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { t
     transform: none;
   }
 
-  .logo--pill .logo__reveal {
+  .logo__reveal {
     grid-template-columns: 1fr;
     margin-left: 10px;
   }
 
-  .logo--pill .logo__word {
+  .logo__word {
     opacity: 1;
     transform: none;
   }
