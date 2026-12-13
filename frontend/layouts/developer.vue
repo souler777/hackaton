@@ -11,7 +11,6 @@ const items = computed<NavItem[]>(() => [
   { to: '/developer/pilots', label: 'В работе' },
   { to: '/developer/categories', label: 'Навыки' },
   { to: '/developer/keys', label: 'Ключи' },
-  { to: '/developer/profile', label: 'Профиль' },
 ])
 
 const live = useLiveSync()

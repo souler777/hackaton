@@ -10,7 +10,6 @@ const items = computed<NavItem[]>(() => [
   { to: '/entrepreneur/developers', label: 'Исполнители' },
   { to: '/entrepreneur/chats', label: 'Сообщения', badge: chats.unread || undefined },
   { to: '/entrepreneur/pilots', label: 'В работе' },
-  { to: '/entrepreneur/profile', label: 'Профиль' },
 ])
 
 const live = useLiveSync()
