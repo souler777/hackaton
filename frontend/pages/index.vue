@@ -198,7 +198,37 @@ function forDevelopers() {
       <!-- key -->
       <section id="key" v-reveal class="card card--blue card--hero land__key">
         <div class="land__keytile">
-          <UiIcon name="key" :size="76" />
+          <svg class="land__keymark" viewBox="0 0 124 118" fill="none" aria-hidden="true">
+            <rect
+              x="26"
+              y="20"
+              width="40"
+              height="40"
+              rx="9"
+              stroke="currentColor"
+              stroke-width="4"
+              stroke-linejoin="round"
+              transform="rotate(45 46 40)"
+            />
+            <rect
+              x="39"
+              y="33"
+              width="14"
+              height="14"
+              rx="3"
+              stroke="currentColor"
+              stroke-width="3.2"
+              stroke-linejoin="round"
+              transform="rotate(45 46 40)"
+            />
+            <path d="M60 54 112 106" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+            <path
+              d="M89 83 101 71M97 91 114 74M106 100 117 89"
+              stroke="currentColor"
+              stroke-width="3.6"
+              stroke-linecap="round"
+            />
+          </svg>
           <span class="caps">K—0482</span>
         </div>
         <div>
@@ -632,8 +662,9 @@ function forDevelopers() {
   color: var(--accent);
 }
 
-.land__keytile :deep(svg) {
-  stroke-width: 2.6;
+.land__keymark {
+  width: 128px;
+  height: auto;
   animation: float 4s ease-in-out infinite;
 }
 
@@ -710,6 +741,9 @@ function forDevelopers() {
   .land__keytile {
     height: 160px;
     width: 200px;
+  }
+  .land__keymark {
+    width: 92px;
   }
   .land__modules {
     grid-template-columns: minmax(0, 1fr);
