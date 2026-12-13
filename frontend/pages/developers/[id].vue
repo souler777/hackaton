@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CodeReview, DeveloperProfile, Key } from '~/types/models'
+import type { CodeReview, DeveloperProfile, DeveloperWork, Key } from '~/types/models'
 
 /** Public developer profile (Figma «Максим Ветров»): open to anyone, CTA for the entrepreneur from a task. */
 const route = useRoute()
@@ -14,6 +14,7 @@ const id = computed(() => String(route.params.id))
 const taskId = computed(() => (typeof route.query.taskId === 'string' ? route.query.taskId : ''))
 const person = ref<DeveloperProfile | null>(null)
 const reviews = ref<CodeReview[]>([])
+const works = ref<DeveloperWork[]>([])
 const keys = ref<Key[]>([])
 const loading = ref(true)
 const inviting = ref(false)
@@ -24,6 +25,7 @@ onMounted(async () => {
   try {
     person.value = await dev.profile(id.value, true)
     reviews.value = await dev.publicReviews(id.value).catch(() => [])
+    works.value = await api<DeveloperWork[]>(`/developers/${id.value}/works`, { auth: false }).catch(() => [])
     if (auth.isAuthenticated) keys.value = (await api<Key[]>('/keys').catch(() => [])).filter((k) => k.holderDeveloperId === id.value)
   } catch (e) {
     toast.error(e)
@@ -126,10 +128,26 @@ async function invite() {
             <template v-else-if="best">
               <span class="big-num"><UiCountUp :value="best.overallScore ?? 0" /></span>
               <p class="caps" style="margin: 0">{{ LEVEL[best.level || ''] }} · {{ best.name }}</p>
+              <NuxtLink :to="`/reviews/${best.id}`" class="btn btn--light btn--sm" style="align-self: flex-start">Отчёт →</NuxtLink>
             </template>
             <p v-else class="muted" style="margin: 0">Код ещё не проверялся.</p>
           </section>
         </div>
+
+        <DomainWorksList :works="works" />
+
+        <section v-if="reviews.length" class="card">
+          <p class="eyebrow eyebrow--accent">Проверенные проекты · {{ reviews.length }}</p>
+          <ul class="list">
+            <li v-for="rv in reviews" :key="rv.id" class="row row--between">
+              <div style="min-width: 0">
+                <strong>{{ rv.name }}</strong>
+                <p class="small muted" style="margin: 0">{{ LEVEL[rv.level || ''] || '' }} · {{ shortDate(rv.finishedAt || rv.createdAt) }}</p>
+              </div>
+              <NuxtLink :to="`/reviews/${rv.id}`" class="pill pill--accent">{{ rv.overallScore }} / 100 · отчёт →</NuxtLink>
+            </li>
+          </ul>
+        </section>
 
         <button v-if="canInvite" type="button" class="cta-bar" :class="{ 'is-loading': inviting }" @click="invite">
           <span>Написать исполнителю</span>

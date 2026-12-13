@@ -61,6 +61,17 @@ export const useChatsStore = defineStore('chats', {
       if (chat) chat.lastMessage = msg
       return msg
     },
+    async sendFile(id: string, file: File, text = '') {
+      const form = new FormData()
+      form.append('file', file)
+      form.append('text', text)
+      const msg = await api<ChatMessage>(`/chats/${id}/files`, { method: 'POST', body: form })
+      const list = this.messages[id] || []
+      if (!list.some((m) => m.id === msg.id)) this.messages[id] = [...list, msg]
+      const chat = this.byId(id)
+      if (chat) chat.lastMessage = msg
+      return msg
+    },
     startPolling(ms = 20000) {
       this.fetchAll()
       if (timer) return

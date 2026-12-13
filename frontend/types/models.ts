@@ -203,10 +203,11 @@ export interface CodeReviewReport {
     overall: number
     level: string
     confidence: string
-    dimensions: { key: string; title: string; weight: number; score: number }[]
+    dimensions: { key: string; title: string; weight: number; score: number; verdict?: string; explain?: string[] }[]
   }
   strengths?: { text: string }[]
-  findings?: (CodeReviewFinding & { why?: string; fix?: string })[]
+  findings?: (CodeReviewFinding & { why?: string; fix?: string; effortHours?: number; verified?: boolean | null })[]
+  taskFit?: { coveragePercent: number; strengths: string[]; gaps: string[]; summary: string }
   productionReadiness?: { item: string; ok: boolean }[]
   techDebtHours?: number
   recommendations?: unknown[]
@@ -223,6 +224,8 @@ export interface CodeReview {
   name: string
   commit?: string | null
   status: CodeReviewStatus
+  purpose?: 'profile' | 'deliverable'
+  pilotId?: string | null
   stage: string
   progress: number
   errorCode?: string | null
@@ -276,6 +279,7 @@ export interface ChatMessage {
   text: string
   createdAt: string
   mine: boolean
+  file?: FileInfo | null
 }
 
 export interface Chat {
@@ -291,4 +295,46 @@ export interface Chat {
   lastMessage?: ChatMessage | null
   unreadCount: number
   createdAt: string
+}
+
+export interface FileInfo {
+  id: string
+  name: string
+  size: number
+  mime: string
+  createdAt: string
+}
+
+export type DeliverableAiStatus = 'none' | 'running' | 'done' | 'failed'
+
+export interface Deliverable {
+  id: string
+  pilotId: string
+  kind: 'repo' | 'file'
+  url?: string | null
+  file?: FileInfo | null
+  note: string
+  reviewId?: string | null
+  aiStatus: DeliverableAiStatus
+  aiSummary?: (Partial<DemoReviewResponse> & { error?: string; chars?: number }) | null
+  createdAt: string
+}
+
+export interface DeveloperWork {
+  pilotId: string
+  taskTitle: string
+  industry: string
+  result: string
+  status: PilotStatus
+  confirmedEffect?: string | null
+  startedAt: string
+  closedAt?: string | null
+  deliverables: number
+}
+
+export interface Updates {
+  signature: string
+  notificationsUnread: number
+  chatsUnread: number
+  lastNotification?: string | null
 }
