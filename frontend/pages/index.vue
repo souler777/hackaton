@@ -21,6 +21,7 @@ const modules = [
   { n: '03', icon: 'search', label: 'Подбор' },
   { n: '04', icon: 'chat', label: 'Чат' },
   { n: '05', icon: 'key', label: 'Ключ' },
+  { n: '06', icon: 'confirmed', label: 'Подтверждено' },
 ]
 
 const process = [
@@ -182,7 +183,7 @@ function forDevelopers() {
       <!-- modules -->
       <section v-reveal class="card card--dark card--hero land__modules">
         <div>
-          <p class="eyebrow">System / 05 modules</p>
+          <p class="eyebrow">System / 06 modules</p>
           <h2 class="display display--md">Одна система.<br />Весь путь.</h2>
           <p class="lead" style="color: var(--on-dark-muted)">AI проверяет каждый этап: от описания задачи до результата.</p>
         </div>

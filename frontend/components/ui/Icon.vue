@@ -7,6 +7,7 @@ const PATHS: Record<string, string> = {
   'arrow-left': 'M19 12H5M11 6l-6 6 6 6',
   'arrow-up-right': 'M7 17 17 7M8 7h9v9',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  confirmed: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16M8.4 12.2 11 14.8 15.6 9.6',
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M18 6L6 18',
   key: 'M14.5 9.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM13.4 12.4 20 19M17 16l2-2M15 14l1.5-1.5',
