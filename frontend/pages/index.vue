@@ -72,8 +72,8 @@ function forDevelopers() {
         </div>
         <div class="land__hero-head">
           <h1 class="display land__title title-in">
-            <span><span>Есть проблема.</span></span>
-            <span><span class="accent">Есть решение.</span></span>
+            <span><span>Есть<br />проблема.</span></span>
+            <span><span class="accent">Есть<br />решение.</span></span>
           </h1>
           <p class="lead land__hero-lead">
             Платформа соединяет компании с проверенными разработчиками — от точной задачи до результата, который можно проверить.
@@ -341,7 +341,12 @@ function forDevelopers() {
 }
 
 .land__title {
+  font-family: 'Unbounded', 'Manrope', system-ui, sans-serif;
   font-size: clamp(42px, 8vw, 112px);
+  font-weight: 600;
+  font-stretch: normal;
+  letter-spacing: -0.045em;
+  line-height: 0.92;
 }
 
 .land__hero-lead {
