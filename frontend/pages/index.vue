@@ -83,7 +83,7 @@ function forDevelopers() {
           <button type="button" class="card card--dark card--hover land__path" @click="forBusiness">
             <div class="card__top">
               <p class="eyebrow">01 / Для бизнеса</p>
-              <UiIcon name="chart" :size="26" />
+              <UiIcon name="files" :size="26" />
             </div>
             <h2 class="land__path-title">У меня есть<br />проблема</h2>
             <p class="muted">AI поможет описать задачу и найти проверенного исполнителя.</p>
