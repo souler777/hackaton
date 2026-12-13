@@ -12,9 +12,14 @@ const toast = useToast()
 const open = ref(false)
 const menu = ref(false)
 const topup = ref(false)
+const custom = ref('')
 const sums = [1000, 3000, 5000]
 
 const balanceLabel = computed(() => `${balance.amount.toLocaleString('ru-RU')} ₽`)
+const customRub = computed(() => {
+  const n = Number(custom.value)
+  return Number.isInteger(n) && n > 0 ? n : 0
+})
 
 watch(
   () => auth.user?.id,
@@ -25,7 +30,10 @@ watch(
 )
 
 watch(menu, (openMenu) => {
-  if (!openMenu) topup.value = false
+  if (!openMenu) {
+    topup.value = false
+    custom.value = ''
+  }
 })
 
 const notifyPath = computed(() => `${props.home}/notifications`)
@@ -50,10 +58,19 @@ function logout() {
 
 function add(rub: number) {
   const id = auth.user?.id
-  if (!id) return
+  if (!id || rub <= 0) return
   balance.add(id, rub)
   topup.value = false
+  custom.value = ''
   toast.ok(`Баланс пополнен на ${rub.toLocaleString('ru-RU')} ₽`)
+}
+
+function onCustomInput(event: Event) {
+  custom.value = (event.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 9)
+}
+
+function addCustom() {
+  add(customRub.value)
 }
 </script>
 
@@ -100,10 +117,23 @@ function add(rub: number) {
                 <p class="caps">Баланс</p>
                 <p class="nav__balance-sum">{{ balanceLabel }}</p>
                 <button type="button" class="btn btn--sm btn--block" @click="topup = !topup">Пополнить</button>
-                <div v-if="topup" class="nav__sums">
-                  <button v-for="n in sums" :key="n" type="button" class="nav__sum" @click="add(n)">
-                    {{ n.toLocaleString('ru-RU') }}
-                  </button>
+                <div v-if="topup" class="nav__topup">
+                  <div class="nav__sums">
+                    <button v-for="n in sums" :key="n" type="button" class="nav__sum" @click="add(n)">
+                      {{ n.toLocaleString('ru-RU') }}
+                    </button>
+                  </div>
+                  <form class="nav__custom" @submit.prevent="addCustom">
+                    <input
+                      :value="custom"
+                      inputmode="numeric"
+                      placeholder="Своя сумма"
+                      autocomplete="off"
+                      aria-label="Своя сумма"
+                      @input="onCustomInput"
+                    />
+                    <button type="submit" class="nav__sum" :disabled="!customRub">ОК</button>
+                  </form>
                 </div>
               </div>
               <NuxtLink :to="`${home}/profile`" class="nav__menu-item"><UiIcon name="user" :size="16" /> Профиль</NuxtLink>
@@ -288,10 +318,44 @@ function add(rub: number) {
   line-height: 1.1;
 }
 
+.nav__topup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .nav__sums {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
+}
+
+.nav__custom {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+
+.nav__custom input {
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.nav__custom input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.nav__sum:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .nav__sum {
