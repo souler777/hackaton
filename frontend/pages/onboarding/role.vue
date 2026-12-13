@@ -12,8 +12,8 @@ const locked = computed(() => Boolean(auth.role))
 const selected = ref<UserRole | null>(auth.role || auth.pendingRole)
 
 const options = [
-  { role: 'entrepreneur' as const, n: '01', icon: 'doc', title: 'Заказчик', text: 'Компания с задачей, которую нужно решить.' },
-  { role: 'developer' as const, n: '02', icon: 'grid', title: 'Исполнитель', text: 'Компания-разработчик, которая решает задачи бизнеса.' },
+  { role: 'entrepreneur' as const, n: '01', icon: 'files', title: 'Заказчик', text: 'Компания с задачей, которую нужно решить.' },
+  { role: 'developer' as const, n: '02', icon: 'code', title: 'Исполнитель', text: 'Компания-разработчик, которая решает задачи бизнеса.' },
 ]
 
 function pick(role: UserRole) {
