@@ -12,6 +12,9 @@ from app.services import text as tx
 from app.services.ai_dictionaries import CATEGORY_KEYWORDS
 
 
+VERDICT_RU = {"expert": "эксперт", "partial": "уверенно", "weak": "начальный"}
+
+
 @dataclass
 class DevContext:
     profile: m.DeveloperProfile
@@ -68,7 +71,7 @@ def score(dev: DevContext, task: m.Task) -> tuple[float, str, list[str]]:
             best_cat, best_cat_score = cat, cat.score
     if best_cat:
         total += 25 * best_cat_score / 100
-        reasons.append(f"компетенция «{best_cat.name}» — {round(best_cat_score)}/100 ({best_cat.verdict})")
+        reasons.append(f"навык «{best_cat.name}» — {round(best_cat_score)}/100 ({VERDICT_RU.get(best_cat.verdict, best_cat.verdict)})")
 
     # 4. Proofs close to the task.
     best_proof, best_proof_sim = None, 0.0
