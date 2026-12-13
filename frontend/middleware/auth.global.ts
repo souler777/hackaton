@@ -13,7 +13,7 @@ export default defineNuxtRouteMiddleware((to) => {
   if (!auth.isAuthenticated) return navigateTo({ path: '/auth/login', query: { next: to.fullPath } })
 
   if (path.startsWith('/onboarding')) {
-    const afterFormat = ['/onboarding/done', '/onboarding/skills', '/onboarding/review']
+    const afterFormat = ['/onboarding/done', '/onboarding/skills', '/onboarding/review', '/onboarding/gosuslugi']
     if (auth.onboardingDone && !afterFormat.includes(path)) {
       return navigateTo(auth.homePath)
     }

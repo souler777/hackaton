@@ -8,7 +8,7 @@ const year = new Date().getFullYear()
     <div class="foot">
       <UiLogo :to="home || '/'" dark />
       <p>AI-платформа для решения<br />бизнес-задач</p>
-      <span>© {{ year }} / Москва</span>
+      <span>© {{ year }} / Краснодар</span>
     </div>
   </footer>
 </template>

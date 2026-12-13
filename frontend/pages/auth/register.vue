@@ -37,9 +37,9 @@ async function submit() {
       <h1 class="display title-in"><span><span>Создайте</span></span><span><span>аккаунт</span></span></h1>
       <p class="lead">Дальше выберете роль: бизнес с задачей или разработчик с решением.</p>
       <ul class="ticks" style="margin-top: 28px">
-        <li>AI поможет сформулировать ТЗ и KPI</li>
+        <li>AI поможет сформулировать задачу и результат в цифрах</li>
         <li>Подбор по подтверждённым результатам, а не по отзывам</li>
-        <li>Пилот с измеримым эффектом до основной сделки</li>
+        <li>Оплата за результат, который можно проверить</li>
       </ul>
     </div>
 
@@ -85,7 +85,7 @@ async function submit() {
 
 @media (max-width: 860px) {
   .auth {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

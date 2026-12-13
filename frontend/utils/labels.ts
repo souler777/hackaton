@@ -3,8 +3,8 @@ import type { ExpertiseLevel, OrderAccess, PilotStatus, TaskStatus } from '~/typ
 export const TASK_STATUS: Record<TaskStatus, string> = {
   draft: 'Черновик',
   published: 'Опубликована',
-  matching: 'Подбор',
-  in_pilot: 'Пилот',
+  matching: 'Ищем исполнителя',
+  in_pilot: 'В работе',
   done: 'Решена',
   frozen: 'Заморожена',
   expired: 'Истёк срок',
@@ -12,15 +12,15 @@ export const TASK_STATUS: Record<TaskStatus, string> = {
 
 export const PILOT_STATUS: Record<PilotStatus, string> = {
   active: 'В работе',
-  awaiting_confirm: 'Ждёт подтверждения',
-  confirmed: 'Результат подтверждён',
-  failed: 'Не подтверждён',
+  awaiting_confirm: 'Ждёт проверки',
+  confirmed: 'Принято',
+  failed: 'Не принято',
 }
 
 export const ORDER_ACCESS: Record<OrderAccess, string> = {
-  open: 'Можно взять',
+  open: 'Открыт',
   'exclusive-you': 'Ваш ключ',
-  'locked-by-other': 'Закрыто ключом',
+  'locked-by-other': 'У другого исполнителя',
 }
 
 export const VERDICT: Record<ExpertiseLevel, string> = {
@@ -30,9 +30,9 @@ export const VERDICT: Record<ExpertiseLevel, string> = {
 }
 
 export const LEVEL: Record<string, string> = {
-  junior: 'Junior',
-  middle: 'Middle',
-  senior: 'Senior',
+  junior: 'Начальный уровень',
+  middle: 'Средний уровень',
+  senior: 'Сильный уровень',
 }
 
 export const PROOF_KIND: Record<string, string> = {

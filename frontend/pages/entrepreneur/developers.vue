@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'entrepreneur' })
-useHead({ title: 'Подходящие разработчики — Ключ' })
+useHead({ title: 'Исполнители — Ключ' })
 
 const route = useRoute()
 const router = useRouter()
@@ -47,8 +47,8 @@ onMounted(async () => {
     <UiHero
       eyebrow="AI / Подбор"
       icon="search"
-      :title="'Подходящие\nразработчики'"
-      :sub="current ? `${matches.length} ${plural(matches.length, ['специалист', 'специалиста', 'специалистов'])} с проверенными компетенциями под «${current.title}».` : 'Подбор по подтверждённым пилотам, кейсам и компетенциям — не по отзывам.'"
+      :title="'Подходящие\nисполнители'"
+      :sub="current ? `${matches.length} ${plural(matches.length, ['специалист', 'специалиста', 'специалистов'])} с проверенными компетенциями под «${current.title}».` : 'Подбор по принятым работам, проектам и проверенным навыкам — не по отзывам.'"
     />
 
     <UiSkeleton v-if="loading" :rows="3" :height="92" />
@@ -65,10 +65,10 @@ onMounted(async () => {
       <div v-else-if="matches.length" :key="taskId" class="stack stagger">
         <DomainMatchRow v-for="(m, i) in matches" :key="m.developerId" :match="m" :task-id="taskId" :index="i" />
       </div>
-      <UiEmpty v-else title="Подходящих пока нет" text="Как только появятся разработчики с подтверждённым опытом по этой боли — они будут здесь." icon="search" />
+      <UiEmpty v-else title="Подходящих пока нет" text="Как только появятся исполнители с подтверждённым опытом по такой задаче — они будут здесь." icon="search" />
     </template>
 
-    <UiEmpty v-else title="Нет опубликованных задач" text="Подбор запускается после публикации ТЗ." icon="doc">
+    <UiEmpty v-else title="Нет опубликованных задач" text="Подбор начинается после публикации задачи." icon="doc">
       <NuxtLink to="/entrepreneur/tasks/new" class="btn">Создать задачу</NuxtLink>
     </UiEmpty>
   </div>

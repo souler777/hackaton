@@ -31,7 +31,7 @@ const list = computed(() => {
     <UiHero
       :eyebrow="`Бизнес-проблемы / ${dev.orders.length}`"
       :title="'Заказы,\nгде вы сильны.'"
-      sub="Подборка по вашим доказательствам и подтверждённым пилотам. Заказы под чужим ключом закрыты."
+      sub="Подборка по вашим проектам и принятым работам. Заказы под чужим ключом закрыты."
       icon="search"
     >
       <div class="chips" style="margin-top: 22px">
@@ -58,7 +58,7 @@ const list = computed(() => {
         :class="{ 'card--dark': i === 0 && filter === 'all', 'is-locked': o.access === 'locked-by-other' }"
       >
         <span class="big-num order__pct" :class="{ 'order__pct--light': i === 0 && filter === 'all' }"><UiCountUp :value="Math.round(o.matchPercent)" /></span>
-        <p class="caps" style="margin: 6px 0 2px">% match</p>
+        <p class="caps" style="margin: 6px 0 2px">% совпадения</p>
         <p class="caps muted" style="margin: 0 0 18px">{{ String(i + 1).padStart(2, '0') }} / {{ o.industry }}</p>
         <h3 class="order__title">{{ o.title }}</h3>
         <div class="order__foot">

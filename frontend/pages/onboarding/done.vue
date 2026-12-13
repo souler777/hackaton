@@ -13,26 +13,34 @@ onMounted(async () => {
   if (!isDev.value) return
   loading.value = true
   try {
-    await dev.fetchMe()
-    await dev.recompute().catch(() => dev.categories)
+    // the code review worker recomputes expertise itself — a second recompute here raced with it
+    await Promise.all([dev.fetchMe(), dev.fetchReviews()])
   } finally {
     loading.value = false
   }
 })
 
 const sorted = computed(() => [...dev.categories].sort((a, b) => b.score - a.score))
-const back = computed(() => {
-  if (isDev.value) return '/onboarding/skills'
-  return auth.workFormat === 'company' ? '/onboarding/gosuslugi' : '/onboarding/format'
-})
+const back = computed(() => (isDev.value ? '/onboarding/skills' : '/onboarding/gosuslugi'))
+const inQueue = computed(() => dev.reviews.filter((r) => !['done', 'failed'].includes(r.status)).length)
+
+/** a review finished while the developer is here — refresh the skills */
+async function refreshSkills() {
+  await dev.fetchMe().catch(() => undefined)
+}
 </script>
 
 <template>
   <div v-if="isDev">
     <div class="done-head">
       <div>
-        <p class="eyebrow">AI / Профиль экспертизы</p>
-        <h1 class="display display--md title-in"><span><span>Компетенции</span></span><span><span>подтверждены.</span></span></h1>
+        <p class="eyebrow">AI / Профиль навыков</p>
+        <h1 class="display display--md title-in">
+          <span><span>{{ sorted.length ? 'Навыки' : 'Профиль' }}</span></span><span><span>{{ sorted.length ? 'подтверждены.' : 'готов.' }}</span></span>
+        </h1>
+        <p v-if="inQueue" class="small muted" style="margin: 12px 0 0">
+          <span class="dot dot--live text-accent" /> Ещё {{ inQueue }} {{ plural(inQueue, ['проект проверяется', 'проекта проверяются', 'проектов проверяются']) }} — навыки обновятся сами.
+        </p>
       </div>
       <UiStatTile :value="dev.avgScore" label="Общий индекс" tone="dark" />
     </div>
@@ -40,7 +48,10 @@ const back = computed(() => {
     <div style="margin-top: 24px">
       <UiSkeleton v-if="loading" :rows="3" :height="66" />
       <DomainCompetenceList v-else-if="sorted.length" :items="sorted" />
-      <UiEmpty v-else title="Пока без категорий" text="Добавьте проект или репозиторий — AI сопоставит их с компетенциями." icon="spark" />
+      <UiEmpty v-else title="Пока без навыков" text="Когда проекты проверятся, здесь появятся навыки. Добавить проекты можно и позже — в профиле." icon="spark" />
+      <div v-if="inQueue" style="margin-top: 14px">
+        <DomainReviewQueue compact @finished="refreshSkills" />
+      </div>
     </div>
 
     <div class="row row--end" style="margin-top: 24px">
@@ -92,7 +103,7 @@ const back = computed(() => {
 
 @media (max-width: 760px) {
   .done-head {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

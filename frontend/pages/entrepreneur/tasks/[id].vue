@@ -7,6 +7,7 @@ const route = useRoute()
 const router = useRouter()
 const tasks = useTasksStore()
 const pilots = usePilotsStore()
+const chats = useChatsStore()
 const toast = useToast()
 
 const id = computed(() => String(route.params.id))
@@ -29,34 +30,14 @@ const isDraft = computed(() => task.value?.status === 'draft' || task.value?.sta
 const showVerdict = computed(() => isDraft.value || route.query.check === '1')
 const matches = computed(() => tasks.matches[id.value] || [])
 const taskPilots = computed(() => pilots.forTask(id.value))
+const taskChats = computed(() => chats.forTask(id.value))
 
-const FIELD_LABEL: Record<string, string> = {
-  title: 'Название',
-  industry: 'Отрасль',
-  pain: 'Боль',
-  constraints: 'Ограничения',
-  kpi: 'KPI',
-  expectedResult: 'Условия',
-}
-
-const completeness = computed(() => {
-  const t = task.value
-  if (!t) return 0
-  const filled = (['title', 'industry', 'pain', 'constraints', 'kpi', 'expectedResult'] as const).filter((k) => (t[k] || '').trim().length > 3)
-  return Math.round((filled.length / 6) * 100)
-})
-const kpiScore = computed(() => {
-  const k = task.value?.kpi || ''
-  if (!k.trim()) return 0
-  return /\d/.test(k) ? (k.length > 30 ? 100 : 80) : 35
-})
-const conditionsScore = computed(() => {
-  const c = task.value?.expectedResult || ''
-  if (!c.trim()) return 0
-  const hits = [/недел|дн|месяц|срок/i, /₽|руб|бюджет|тыс|млн/i, /прототип|отч[её]т|результат|mvp|демо/i].filter((r) => r.test(c)).length
-  return Math.round(40 + hits * 20)
-})
-const quality = computed(() => review.value?.qualityScore ?? Math.round((completeness.value + kpiScore.value + conditionsScore.value) / 3))
+/** parts of the score come from the server rules: the same text always gets the same numbers */
+const completeness = computed(() => review.value?.scores?.completeness ?? 0)
+const kpiScore = computed(() => review.value?.scores?.result ?? 0)
+const conditionsScore = computed(() => review.value?.scores?.conditions ?? 0)
+const quality = computed(() => review.value?.qualityScore ?? 0)
+const budgetLabel = computed(() => (task.value?.budget ? `${task.value.budget.toLocaleString('ru-RU')} ₽` : 'по договорённости'))
 
 async function runCheck() {
   checkStage.value = 0
@@ -95,6 +76,7 @@ onMounted(async () => {
   try {
     await tasks.fetchOne(id.value)
     pilots.fetchAll().catch(() => undefined)
+    chats.fetchAll().catch(() => undefined)
   } catch (e) {
     notFound.value = true
     toast.error(e)
@@ -111,7 +93,7 @@ async function publish(force = false) {
   try {
     await tasks.publish(id.value, force)
     needForce.value = false
-    toast.ok('Задача опубликована — ищем разработчиков')
+    toast.ok(force ? 'Опубликовано с пометкой «без одобрения AI»' : 'Задача опубликована — ищем исполнителей')
     router.replace({ query: {} })
     loadMatches()
   } catch (e) {
@@ -157,7 +139,7 @@ async function toggleFreeze() {
 
 const CHECK_STAGES = [
   { title: 'Изучаем материалы', text: 'Разбираем описание задачи, чтобы выделить требования и ограничения.' },
-  { title: 'Сверяем технологии и итоги', text: 'Сопоставляем ограничения с ожидаемым результатом и KPI.' },
+  { title: 'Сверяем ограничения и результат', text: 'Сопоставляем ограничения, срок и цифру результата.' },
   { title: 'Составляем профиль', text: 'Объединяем выводы проверки в единый профиль задачи.' },
 ]
 </script>
@@ -175,7 +157,7 @@ const CHECK_STAGES = [
         <div class="grid-side">
           <section class="card card--dark card--hero">
             <p class="eyebrow eyebrow--accent" style="color: #8fb0ff">AI / Анализ</p>
-            <h1 class="display display--md title-in"><span><span>Проверяем</span></span><span><span>реалистичность ТЗ</span></span></h1>
+            <h1 class="display display--md title-in"><span><span>Проверяем</span></span><span><span>описание задачи</span></span></h1>
           </section>
           <section class="card card--dark tile">
             <p class="eyebrow">Прогресс проверки</p>
@@ -208,18 +190,18 @@ const CHECK_STAGES = [
         <div class="grid-side grid-side--narrow">
           <section class="card card--hero">
             <div class="card__top">
-              <p class="eyebrow">AI / Вердикт · {{ task.title }}</p>
-              <NuxtLink :to="`/entrepreneur/tasks/compose?id=${task.id}`" class="btn btn--grey btn--sm">Править ТЗ</NuxtLink>
+              <p class="eyebrow">Проверка AI · {{ task.title }}</p>
+              <NuxtLink :to="`/entrepreneur/tasks/compose?id=${task.id}`" class="btn btn--grey btn--sm">Править</NuxtLink>
             </div>
             <h1 class="display display--md title-in">
               <template v-if="!task.unrealistic"><span><span>Задача</span></span><span><span>реалистична.</span></span></template>
-              <template v-else><span><span>ТЗ нужно</span></span><span><span class="accent">доработать.</span></span></template>
+              <template v-else><span><span>Задачу нужно</span></span><span><span class="accent">доработать.</span></span></template>
             </h1>
             <p class="lead">
-              {{ task.unrealistic ? 'AI нашёл пробелы, из-за которых пилот нельзя будет честно подтвердить.' : 'Требования согласованы. KPI измерим — можно искать исполнителя.' }}
+              {{ task.unrealistic ? 'Не хватает деталей, без которых результат нельзя будет честно проверить.' : 'Требования понятны, результат измерим — можно искать исполнителя.' }}
             </p>
           </section>
-          <UiStatTile :value="quality" label="Качество ТЗ" tone="blue" suffix="" eyebrow="/ 100" />
+          <UiStatTile :value="quality" label="Качество описания" tone="blue" suffix="" eyebrow="/ 100" />
         </div>
 
         <div class="grid-4">
@@ -230,26 +212,26 @@ const CHECK_STAGES = [
             <div class="bar"><span :style="{ width: `${completeness}%` }" /></div>
           </section>
           <section v-reveal="1" class="card tile">
-            <div class="card__top"><p class="eyebrow">02 / KPI</p><span class="card__icon"><UiIcon name="target" /></span></div>
-            <h3 class="h3">{{ kpiScore >= 80 ? 'KPI измерим и проверяем' : 'KPI нужно число и порог' }}</h3>
+            <div class="card__top"><p class="eyebrow">02 / Результат</p><span class="card__icon"><UiIcon name="target" /></span></div>
+            <h3 class="h3">{{ kpiScore >= 80 ? 'Результат измерим' : 'Нужна цифра результата' }}</h3>
             <span class="big-num text-accent" style="font-size: 48px"><UiCountUp :value="kpiScore" />%</span>
             <div class="bar"><span :style="{ width: `${kpiScore}%` }" /></div>
           </section>
           <section v-reveal="2" class="card tile">
-            <div class="card__top"><p class="eyebrow">03 / Условия</p><span class="card__icon"><UiIcon name="clock" /></span></div>
-            <h3 class="h3">{{ conditionsScore >= 80 ? 'Срок, бюджет и артефакт заданы' : 'Уточните срок и бюджет' }}</h3>
+            <div class="card__top"><p class="eyebrow">03 / Срок и цена</p><span class="card__icon"><UiIcon name="clock" /></span></div>
+            <h3 class="h3">{{ conditionsScore >= 80 ? 'Срок, бюджет и результат заданы' : 'Уточните срок и бюджет' }}</h3>
             <span class="big-num text-accent" style="font-size: 48px"><UiCountUp :value="conditionsScore" />%</span>
             <div class="bar"><span :style="{ width: `${conditionsScore}%` }" /></div>
           </section>
           <section v-reveal="3" class="card card--dark tile">
             <div class="card__top"><p class="eyebrow">04 / Замечания</p><UiIcon :name="task.aiFlags.length ? 'flag' : 'check'" /></div>
-            <h3 class="h3">{{ task.aiFlags.length ? task.aiFlags.slice(0, 2).join(', ') : 'Нет критичных конфликтов' }}</h3>
+            <h3 class="h3">{{ task.aiFlags.length ? task.aiFlags.slice(0, 2).join(', ') : 'Замечаний нет' }}</h3>
             <span class="big-num" style="font-size: 48px">{{ task.aiFlags.length }}</span>
           </section>
         </div>
 
         <section v-if="suggestions.length || review?.hints?.length" v-reveal class="card card--ice">
-          <p class="eyebrow eyebrow--accent">✦ Рекомендации AI</p>
+          <p class="eyebrow eyebrow--accent">Что улучшить</p>
           <TransitionGroup name="list" tag="div" class="stack">
             <div v-for="s in suggestions.slice(0, 3)" :key="s.field + s.suggestion" class="sugg">
               <div style="flex: 1">
@@ -258,7 +240,7 @@ const CHECK_STAGES = [
                 <p class="muted small" style="margin: 0">{{ s.reason }}</p>
               </div>
               <button v-if="FIELD_LABEL[s.field]" type="button" class="btn btn--light btn--sm" :class="{ 'is-loading': applying === s.field }" @click="apply(s)">
-                Добавить в ТЗ
+                Подставить
               </button>
             </div>
           </TransitionGroup>
@@ -269,19 +251,22 @@ const CHECK_STAGES = [
 
         <template v-if="isDraft">
           <button type="button" class="cta-bar" :class="{ 'is-loading': publishing }" @click="publish(false)">
-            <span>{{ task.status === 'expired' ? 'Опубликовать снова' : 'Опубликовать и найти разработчиков' }}</span>
-            <span class="cta-bar__mid">AI-подбор по подтверждённым пилотам</span>
+            <span>{{ task.status === 'expired' ? 'Опубликовать снова' : 'Опубликовать и найти исполнителей' }}</span>
+            <span class="cta-bar__mid">Подбор по подтверждённому опыту</span>
             <UiIcon name="arrow" :size="22" class="cta-bar__arrow" />
           </button>
           <Transition name="fade">
             <div v-if="needForce" class="card card--soft row row--between">
-              <p style="margin: 0; max-width: 620px">AI считает ТЗ нереалистичным. Лучше поправить KPI и боль — но можно опубликовать и так.</p>
-              <button type="button" class="btn btn--danger" :class="{ 'is-loading': publishing }" @click="publish(true)">Опубликовать всё равно</button>
+              <p style="margin: 0; max-width: 620px">
+                AI не одобрил задачу: исполнителю не хватит деталей. Лучше дописать результат и проблему.
+                Если всё же опубликовать — на карточке будет пометка «опубликовано без одобрения AI».
+              </p>
+              <button type="button" class="btn btn--danger" :class="{ 'is-loading': publishing }" @click="publish(true)">Опубликовать с пометкой</button>
             </div>
           </Transition>
         </template>
         <button v-else type="button" class="cta-bar" @click="router.replace({ query: {} }); loadMatches()">
-          <span>Найти разработчиков</span>
+          <span>Найти исполнителей</span>
           <span class="cta-bar__mid">Задача уже опубликована</span>
           <UiIcon name="arrow" :size="22" class="cta-bar__arrow" />
         </button>
@@ -293,6 +278,7 @@ const CHECK_STAGES = [
           <section class="card card--hero">
             <div class="card__top">
               <p class="eyebrow eyebrow--accent">{{ task.industry || 'Задача' }} · {{ TASK_STATUS[task.status] }}</p>
+              <span v-if="task.publishedForced" class="pill pill--warn" title="Опубликовано вопреки замечаниям AI">Без одобрения AI</span>
               <div class="row" style="gap: 6px">
                 <NuxtLink :to="`/entrepreneur/tasks/compose?id=${task.id}`" class="btn btn--grey btn--sm">Править</NuxtLink>
                 <button type="button" class="btn btn--grey btn--sm" :class="{ 'is-loading': freezing }" @click="toggleFreeze">
@@ -304,10 +290,16 @@ const CHECK_STAGES = [
             <p v-if="task.frozen" class="form-note" style="margin: 18px 0 0">Задача заморожена{{ task.frozenReason ? `: ${task.frozenReason}` : '' }}. Таймер смысла на паузе.</p>
           </section>
           <section class="card card--blue tile">
-            <p class="eyebrow">Таймер смысла</p>
-            <UiCountdown v-if="task.expiresAt && !task.frozen" :to="task.expiresAt" compact />
-            <span v-else class="big-num" style="font-size: 44px">{{ task.frozen ? 'Пауза' : '—' }}</span>
-            <p class="small" style="margin: 0; opacity: 0.85">Без движения задача уходит в архив — так подборка остаётся живой.</p>
+            <template v-if="['published', 'matching'].includes(task.status) || task.frozen">
+              <p class="eyebrow">Открыта для откликов ещё</p>
+              <UiCountdown v-if="task.expiresAt && !task.frozen" :to="task.expiresAt" compact />
+              <span v-else class="big-num" style="font-size: 44px">Пауза</span>
+              <p class="small" style="margin: 0; opacity: 0.85">Потом задача уйдёт в архив.</p>
+            </template>
+            <template v-else>
+              <p class="eyebrow">Статус</p>
+              <span class="h2" style="margin: 0">{{ TASK_STATUS[task.status] }}</span>
+            </template>
           </section>
         </div>
 
@@ -317,25 +309,34 @@ const CHECK_STAGES = [
             <p style="margin: 0; line-height: 1.45">{{ task[f] || '—' }}</p>
           </section>
         </div>
+        <section class="card card--grey row row--between">
+          <div>
+            <p class="eyebrow" style="margin: 0 0 4px">Бюджет</p>
+            <strong class="h3" style="margin: 0">{{ budgetLabel }}</strong>
+          </div>
+          <NuxtLink v-if="taskChats.length" :to="{ path: '/entrepreneur/chats', query: { id: taskChats[0].id } }" class="btn btn--dark btn--sm">
+            <UiIcon name="chat" :size="14" /> Переписка по задаче ({{ taskChats.length }})
+          </NuxtLink>
+        </section>
 
         <section v-if="taskPilots.length" class="card card--dark row row--between">
           <div>
-            <p class="eyebrow">Пилот по задаче</p>
-            <h3 class="h3">{{ PILOT_STATUS[taskPilots[0].status] }} · KPI: {{ taskPilots[0].kpi }}</h3>
+            <p class="eyebrow">Работа по задаче</p>
+            <h3 class="h3">{{ PILOT_STATUS[taskPilots[0].status] }} · результат: {{ taskPilots[0].kpi }}</h3>
           </div>
-          <NuxtLink to="/entrepreneur/pilots" class="btn btn--light">К пилоту →</NuxtLink>
+          <NuxtLink to="/entrepreneur/pilots" class="btn btn--light">Ход работы →</NuxtLink>
         </section>
 
         <section>
           <div class="row row--between" style="margin: 18px 0 14px">
-            <h2 class="h2" style="margin: 0">Подходящие разработчики</h2>
+            <h2 class="h2" style="margin: 0">Подходящие исполнители</h2>
             <button type="button" class="btn btn--grey btn--sm" :class="{ 'is-loading': matchesLoading }" @click="loadMatches">Обновить подбор</button>
           </div>
           <UiSkeleton v-if="matchesLoading && !matches.length" :rows="3" :height="92" />
           <div v-else-if="matches.length" class="stack stagger">
             <DomainMatchRow v-for="(m, i) in matches" :key="m.developerId" :match="m" :task-id="task.id" :index="i" />
           </div>
-          <UiEmpty v-else title="Пока никого" text="AI не нашёл разработчиков с подтверждённым опытом по этой боли. Подборка обновляется, когда появляются новые кейсы." icon="search" />
+          <UiEmpty v-else title="Пока никого" text="Исполнителей с подтверждённым опытом по такой задаче пока нет. Подборка обновится, когда появятся новые проверенные профили." icon="search" />
         </section>
       </template>
     </template>

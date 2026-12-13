@@ -1,3 +1,12 @@
+/* SF Pro Expanded (as in the Figma file): built from the variable SF Pro — width pinned to Expanded (wdth 132),
+   weight 300–900 kept variable, cyrillic + latin only. Manrope and Unbounded below are fallbacks. */
+@font-face {
+  font-family: 'SF Pro Expanded';
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url(/fonts/sf-pro-expanded.woff2) format('woff2');
+}
 /* Self-hosted Manrope + Unbounded (cyrillic, latin) — no Google Fonts request at runtime. */
 /* cyrillic */
 @font-face {

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import type { DemoReviewResponse, Key, Pilot, PilotWeeklyResponse, SimilarPilot } from '~/types/models'
 
-/** Pilots for both roles: entrepreneur starts / confirms / fails, developer submits. */
+/** Work (pilots in the API) for both roles: entrepreneur starts / confirms / fails, developer submits. */
 export const usePilotsStore = defineStore('pilots', {
   state: () => ({
     items: [] as Pilot[],
@@ -24,7 +24,8 @@ export const usePilotsStore = defineStore('pilots', {
       this.loaded = true
       return this.items
     },
-    async create(body: { taskId: string; developerId: string; roleSwapId: string; kpi?: string }) {
+    /** start work with a developer (agreed in the chat) */
+    async create(body: { taskId: string; developerId: string; kpi?: string }) {
       return this.upsert(await api<Pilot>('/pilots', { method: 'POST', body }))
     },
     async submit(id: string) {

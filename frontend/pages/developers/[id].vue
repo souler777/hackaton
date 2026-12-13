@@ -5,7 +5,7 @@ import type { CodeReview, DeveloperProfile, Key } from '~/types/models'
 const route = useRoute()
 const auth = useAuthStore()
 const dev = useDeveloperStore()
-const tasks = useTasksStore()
+const chats = useChatsStore()
 const toast = useToast()
 
 setPageLayout(auth.role === 'entrepreneur' && auth.onboardingDone ? 'entrepreneur' : auth.role === 'developer' && auth.onboardingDone ? 'developer' : 'default')
@@ -47,8 +47,8 @@ const canInvite = computed(() => auth.role === 'entrepreneur' && !!taskId.value)
 async function invite() {
   inviting.value = true
   try {
-    const swap = await tasks.startRoleSwap(taskId.value, id.value)
-    navigateTo(`/entrepreneur/swaps/${swap.id}`)
+    const chat = await chats.open({ taskId: taskId.value, developerId: id.value })
+    navigateTo({ path: '/entrepreneur/chats', query: { id: chat.id } })
   } catch (e) {
     toast.error(e)
   } finally {
@@ -132,13 +132,13 @@ async function invite() {
         </div>
 
         <button v-if="canInvite" type="button" class="cta-bar" :class="{ 'is-loading': inviting }" @click="invite">
-          <span>Предложить пилот</span>
-          <span class="cta-bar__mid">Начнём с рокировки ролей</span>
+          <span>Написать исполнителю</span>
+          <span class="cta-bar__mid">Обсудите задачу в чате</span>
           <UiIcon name="arrow" :size="22" class="cta-bar__arrow" />
         </button>
         <NuxtLink v-else-if="auth.role === 'entrepreneur'" to="/entrepreneur/developers" class="cta-bar">
           <span>К подборке по задаче</span>
-          <span class="cta-bar__mid">Пилот предлагается из задачи</span>
+          <span class="cta-bar__mid">Написать можно из подборки</span>
           <UiIcon name="arrow" :size="22" class="cta-bar__arrow" />
         </NuxtLink>
       </template>
@@ -167,7 +167,7 @@ async function invite() {
 
 @media (max-width: 900px) {
   .pp {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .pp__ava {
     display: none;

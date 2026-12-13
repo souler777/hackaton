@@ -10,6 +10,16 @@ export interface User {
   workFormat: WorkFormat | null
   companyVerified: boolean
   displayName: string
+  /** developer profile id (dev-…): the id matches, chats and work expect — not the user id */
+  developerId?: string | null
+  companyName?: string | null
+  phone?: string | null
+}
+
+export interface ProfilePatch {
+  displayName?: string
+  companyName?: string | null
+  phone?: string | null
 }
 
 export interface AuthResponse {
@@ -34,9 +44,13 @@ export interface Task {
   constraints: string
   expectedResult: string
   kpi: string
+  /** price the entrepreneur is ready to pay, rubles; null = by agreement */
+  budget?: number | null
   status: TaskStatus
   aiFlags: string[]
   unrealistic?: boolean
+  /** published past the AI verdict */
+  publishedForced?: boolean
   entrepreneurId: string
   painId?: string | null
   publishedAt?: string | null
@@ -46,13 +60,22 @@ export interface Task {
   frozenReason?: string | null
 }
 
-export type TaskWrite = Partial<Pick<Task, 'title' | 'industry' | 'pain' | 'constraints' | 'expectedResult' | 'kpi'>>
+export type TaskWrite = Partial<Pick<Task, 'title' | 'industry' | 'pain' | 'constraints' | 'expectedResult' | 'kpi' | 'budget'>>
+
+export interface TaskScores {
+  completeness: number
+  result: number
+  conditions: number
+  pain: number
+  quality: number
+}
 
 export interface AiTaskReview {
   aiFlags: string[]
   unrealistic: boolean
   hints: string[]
   qualityScore?: number | null
+  scores?: TaskScores | null
 }
 
 export type PilotStatus = 'active' | 'awaiting_confirm' | 'confirmed' | 'failed'
@@ -123,6 +146,11 @@ export interface OrderCard {
   matchPercent: number
   access: OrderAccess
   keyHolderId?: string | null
+  constraints?: string
+  kpi?: string
+  expectedResult?: string
+  budgetRub?: number | null
+  publishedForced?: boolean
 }
 
 export interface MatchItem {
@@ -130,19 +158,6 @@ export interface MatchItem {
   matchPercent: number
   rationale: string
   categories?: string[]
-}
-
-export type RoleSwapStatus = 'pending' | 'passed' | 'failed'
-export type RoleSwapSide = 'entrepreneur_as_developer' | 'developer_as_entrepreneur'
-
-export interface RoleSwap {
-  id: string
-  taskId: string
-  developerId: string
-  entrepreneurId: string
-  status: RoleSwapStatus
-  entrepreneurAnswers?: string[] | null
-  developerAnswers?: string[] | null
 }
 
 export interface AppNotification {
@@ -243,4 +258,37 @@ export interface SimilarPilot {
   industry: string
   kpi: string
   similarity: number
+}
+
+export type ChatRole = 'entrepreneur' | 'developer'
+
+export interface ChatParticipant {
+  id: string
+  userId: string
+  name: string
+}
+
+export interface ChatMessage {
+  id: string
+  chatId: string
+  senderRole: ChatRole | 'system'
+  senderUserId?: string | null
+  text: string
+  createdAt: string
+  mine: boolean
+}
+
+export interface Chat {
+  id: string
+  taskId: string
+  taskTitle: string
+  pilotId?: string | null
+  taskStatus?: TaskStatus | null
+  pilotStatus?: PilotStatus | null
+  entrepreneur: ChatParticipant
+  developer: ChatParticipant
+  myRole: ChatRole
+  lastMessage?: ChatMessage | null
+  unreadCount: number
+  createdAt: string
 }

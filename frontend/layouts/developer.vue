@@ -2,18 +2,26 @@
 import type { NavItem } from '~/types/ui'
 
 const notifications = useNotificationsStore()
+const chats = useChatsStore()
 
 const items = computed<NavItem[]>(() => [
-  { to: '/developer', label: 'Кабинет', exact: true },
+  { to: '/developer', label: 'Главная', exact: true },
   { to: '/developer/orders', label: 'Заказы' },
-  { to: '/developer/categories', label: 'Мои категории' },
+  { to: '/developer/chats', label: 'Сообщения', badge: chats.unread || undefined },
+  { to: '/developer/pilots', label: 'В работе' },
+  { to: '/developer/categories', label: 'Навыки' },
   { to: '/developer/keys', label: 'Ключи' },
-  { to: '/developer/pilots', label: 'Пилоты' },
   { to: '/developer/profile', label: 'Профиль' },
 ])
 
-onMounted(() => notifications.startPolling())
-onBeforeUnmount(() => notifications.stopPolling())
+onMounted(() => {
+  notifications.startPolling()
+  chats.startPolling()
+})
+onBeforeUnmount(() => {
+  notifications.stopPolling()
+  chats.stopPolling()
+})
 </script>
 
 <template>
