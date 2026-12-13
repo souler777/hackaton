@@ -16,9 +16,25 @@ const demoText = ref('')
 const demo = ref<DemoReviewResponse | null>(null)
 const showDemo = ref(false)
 
-const STAGES = ['Договорились', 'В работе', 'Проверка', 'Принято']
+const results = ref(0)
+const STAGES = ['Договорились', 'Работа и сдача файлов', 'Проверка заказчиком', 'Принято']
 const stage = computed(() => ({ active: 2, awaiting_confirm: 3, confirmed: 4, failed: 3 })[props.pilot.status])
-const progress = computed(() => ({ active: 62, awaiting_confirm: 86, confirmed: 100, failed: 62 })[props.pilot.status])
+const progress = computed(() => ({ active: results.value ? 50 : 35, awaiting_confirm: 80, confirmed: 100, failed: 80 })[props.pilot.status])
+
+/** one plain sentence: what this side should do right now */
+const next = computed(() => {
+  const st = props.pilot.status
+  if (props.role === 'developer') {
+    if (st === 'active') return results.value ? 'Когда всё сдано — нажмите «Отправить на проверку» внизу.' : 'Сдайте результат: добавьте файлы или ссылку на репозиторий.'
+    if (st === 'awaiting_confirm') return 'Заказчик проверяет результат. Можно добавить файлы, если он попросит.'
+    if (st === 'confirmed') return 'Результат принят — вы получили ключ на такие задачи.'
+    return 'Заказчик не принял результат. Обсудите в чате, что пошло не так.'
+  }
+  if (st === 'active') return results.value ? 'Исполнитель присылает файлы — можно посмотреть их и разобрать с AI.' : 'Исполнитель работает. Файлы результата появятся ниже и в чате.'
+  if (st === 'awaiting_confirm') return 'Проверьте результат: скачайте файлы, нажмите «Разбор AI», затем примите или отклоните.'
+  if (st === 'confirmed') return 'Вы приняли результат.'
+  return 'Вы не приняли результат — задача снова открыта для исполнителей.'
+})
 /** the most visible number of the target: «accuracy ≥ 80%…» → 80% */
 const kpiNumber = computed(() => props.pilot.kpi.match(/[−-]?\d+(?:[.,]\d+)?\s*%?/)?.[0]?.replace(/\s+/g, '') || 'Цель')
 const closed = computed(() => props.pilot.status === 'confirmed' || props.pilot.status === 'failed')
@@ -48,6 +64,10 @@ async function fail() {
 }
 
 async function submit() {
+  if (!results.value) {
+    toast.error('Сначала добавьте результат — файл или ссылку на репозиторий')
+    return
+  }
   if (await run('submit', () => pilots.submit(props.pilot.id))) toast.ok('Результат отправлен заказчику')
 }
 
@@ -107,6 +127,13 @@ async function checkDemo() {
         <p style="margin: 0; color: #d7d7da">{{ pilot.kpi }}</p>
       </section>
     </div>
+
+    <div class="pc__next" :class="`is-${pilot.status}`">
+      <UiIcon :name="pilot.status === 'confirmed' ? 'check' : 'arrow'" :size="18" />
+      <p><b>Сейчас:</b> {{ next }}</p>
+    </div>
+
+    <DomainWorkResults :pilot="pilot" :role="role" @changed="(list) => (results = list.length)" />
 
     <section class="card">
       <div class="row row--between" style="margin-bottom: 12px">
@@ -173,8 +200,8 @@ async function checkDemo() {
     </template>
     <template v-else>
       <button v-if="pilot.status === 'active'" type="button" class="cta-bar" :class="{ 'is-loading': busy === 'submit' }" @click="submit">
-        <span>Отправить результат</span>
-        <span class="cta-bar__mid">Заказчик проверит по цели</span>
+        <span>Отправить на проверку</span>
+        <span class="cta-bar__mid">{{ results ? `Сдано: ${results}` : 'Сначала добавьте результат выше' }}</span>
         <UiIcon name="arrow" :size="22" class="cta-bar__arrow" />
       </button>
       <div v-else-if="pilot.status === 'awaiting_confirm'" class="card card--ice row" style="gap: 12px">
@@ -196,6 +223,30 @@ async function checkDemo() {
   gap: 18px;
 }
 
+.pc__next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.pc__next p {
+  margin: 0;
+}
+
+.pc__next.is-confirmed {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.pc__next.is-failed {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
 .pc__actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -204,7 +255,31 @@ async function checkDemo() {
 }
 
 @media (max-width: 640px) {
-  .pc__actions {
+  .pc__next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.pc__next p {
+  margin: 0;
+}
+
+.pc__next.is-confirmed {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.pc__next.is-failed {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.pc__actions {
     grid-template-columns: minmax(0, 1fr);
   }
 }

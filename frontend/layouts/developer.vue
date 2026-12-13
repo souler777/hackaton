@@ -14,13 +14,16 @@ const items = computed<NavItem[]>(() => [
   { to: '/developer/profile', label: 'Профиль' },
 ])
 
+const live = useLiveSync()
 onMounted(() => {
-  notifications.startPolling()
-  chats.startPolling()
+  notifications.startPolling(60000)
+  chats.startPolling(60000)
+  live.start()
 })
 onBeforeUnmount(() => {
   notifications.stopPolling()
   chats.stopPolling()
+  live.stop()
 })
 </script>
 

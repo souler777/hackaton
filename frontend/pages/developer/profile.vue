@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Proof } from '~/types/models'
+import type { DeveloperWork, Proof } from '~/types/models'
 
 definePageMeta({ layout: 'developer' })
 useHead({ title: 'Профиль — Ключ' })
@@ -9,6 +9,7 @@ const auth = useAuthStore()
 const toast = useToast()
 
 const loading = ref(true)
+const works = ref<DeveloperWork[]>([])
 const editing = ref(false)
 const saving = ref(false)
 const adding = ref(false)
@@ -33,6 +34,7 @@ const KIND_HINT: Record<string, { title: string; did: string; effect: string }> 
 onMounted(async () => {
   try {
     await Promise.all([dev.fetchMe(), dev.fetchProofs(), dev.fetchReviews()])
+    works.value = await api<DeveloperWork[]>('/developers/me/works').catch(() => [])
     form.name = dev.me?.name || ''
     form.company = dev.me?.company || auth.user?.companyName || ''
   } catch (e) {
@@ -155,6 +157,8 @@ async function onReviewDone() {
 
     <UiSkeleton v-if="loading" :rows="2" :height="160" />
     <template v-else>
+      <DomainWorksList :works="works" own />
+
       <!-- proofs as large plates -->
       <section class="card">
         <div class="row row--between" style="margin-bottom: 16px">
@@ -258,6 +262,7 @@ async function onReviewDone() {
             <p v-if="bestReview.report?.summary?.businessSummary" class="small" style="color: #d7d7da; margin: 12px 0 0">
               {{ bestReview.report.summary.businessSummary }}
             </p>
+            <NuxtLink :to="`/reviews/${bestReview.id}`" class="btn btn--light btn--sm" style="margin-top: 14px">Подробный отчёт →</NuxtLink>
           </section>
           <section class="card">
             <p class="eyebrow">История проверок</p>

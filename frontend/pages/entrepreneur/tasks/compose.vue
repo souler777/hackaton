@@ -73,6 +73,12 @@ function insertTerm() {
   termCalc.value = ''
 }
 
+/** voice input: the recognised text is added to the end of the field */
+function dictate(field: TaskField, text: string) {
+  const cur = form[field].trim()
+  form[field] = cur ? `${cur.replace(/[.\s]+$/, '')}. ${text}` : text
+}
+
 function pick(text: string) {
   if (form.constraints.includes(text)) return
   form.constraints = form.constraints.trim() ? `${form.constraints.trim().replace(/[.;\s]+$/, '')}; ${text}` : text
@@ -288,7 +294,10 @@ const hasN = computed(() => current.value.fields.some((f) => /(^|\s)N(\s|$|[.,%]
               </div>
             </div>
             <div class="field" style="margin: 0">
-              <label for="pain">Что происходит и чем это мешает</label>
+              <div class="lbl-row">
+                <label for="pain">Что происходит и чем это мешает</label>
+                <UiVoiceButton @text="(t) => dictate('pain', t)" />
+              </div>
               <textarea
                 id="pain"
                 v-model="form.pain"
@@ -301,7 +310,10 @@ const hasN = computed(() => current.value.fields.some((f) => /(^|\s)N(\s|$|[.,%]
           <!-- 2. constraints -->
           <div v-else-if="current.key === 'constraints'" class="stack">
             <div class="field" style="margin: 0">
-              <label for="constraints">Ограничения</label>
+              <div class="lbl-row">
+                <label for="constraints">Ограничения</label>
+                <UiVoiceButton @text="(t) => dictate('constraints', t)" />
+              </div>
               <textarea id="constraints" v-model="form.constraints" maxlength="5000" placeholder="Работаем в 1С и Битрикс24, данные клиентов не покидают РФ, текущие системы нельзя останавливать." />
             </div>
             <div>
@@ -317,12 +329,18 @@ const hasN = computed(() => current.value.fields.some((f) => /(^|\s)N(\s|$|[.,%]
           <!-- 3. result and price -->
           <div v-else class="stack">
             <div class="field" style="margin: 0">
-              <label for="kpi">По какому результату вы примете работу</label>
+              <div class="lbl-row">
+                <label for="kpi">По какому результату вы примете работу</label>
+                <UiVoiceButton @text="(t) => dictate('kpi', t)" />
+              </div>
               <textarea id="kpi" v-model="form.kpi" maxlength="2000" placeholder="Отчёт по заказу готов за 1 час вместо 2 дней — проверяем на 20 реальных заказах." />
             </div>
             <div class="grid-2" style="gap: 12px; align-items: start">
               <div class="field" style="margin: 0">
-                <label for="terms">Срок и что получите на выходе</label>
+                <div class="lbl-row">
+                  <label for="terms">Срок и что получите на выходе</label>
+                  <UiVoiceButton @text="(t) => dictate('expectedResult', t)" />
+                </div>
                 <textarea id="terms" v-model="form.expectedResult" class="q__short" maxlength="5000" placeholder="3 недели, на выходе — работающий сервис и инструкция." />
               </div>
               <div class="field" style="margin: 0">
@@ -534,6 +552,23 @@ const hasN = computed(() => current.value.fields.some((f) => /(^|\s)N(\s|$|[.,%]
 
 .q textarea.q__short {
   min-height: 96px;
+}
+
+.lbl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.lbl-row label {
+  margin: 0 !important;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .money {

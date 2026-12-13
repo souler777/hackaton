@@ -21,6 +21,21 @@ onMounted(async () => {
 })
 
 const current = computed(() => pilots.byId(selected.value))
+
+// a new work started or its status changed on the other side — show it without a reload
+const tick = useSyncTick()
+let known = new Set<string>()
+watch(
+  () => pilots.items.map((p) => p.id),
+  (ids) => {
+    // a work that just started on the other side opens by itself
+    const fresh = ids.find((x) => !known.has(x))
+    if (known.size && fresh) selected.value = fresh
+    else if (!selected.value && ids.length) selected.value = (pilots.running[0] || pilots.items[0]).id
+    known = new Set(ids)
+  },
+)
+watch(tick, () => pilots.fetchAll().catch(() => undefined))
 </script>
 
 <template>

@@ -90,7 +90,9 @@ function stageText(r: CodeReview) {
           <p v-else class="small muted rq__sub">{{ shortDate(r.finishedAt || r.createdAt) }} · {{ r.source === 'github' ? 'GitHub' : 'архив' }} · {{ LEVEL[r.level || ''] || '' }}</p>
           <div v-if="ACTIVE.includes(r.status)" class="bar rq__bar"><span :style="{ width: `${Math.max(4, r.progress)}%` }" /></div>
         </div>
-        <span v-if="r.status === 'done'" class="pill pill--accent">{{ r.overallScore }} / 100</span>
+        <NuxtLink v-if="r.status === 'done'" :to="`/reviews/${r.id}`" class="pill pill--accent" title="Открыть подробный отчёт">
+          {{ r.overallScore }} / 100 · отчёт →
+        </NuxtLink>
         <button
           v-else-if="r.status === 'failed' && r.repoUrl"
           type="button"

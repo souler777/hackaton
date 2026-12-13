@@ -5,7 +5,7 @@ export default defineNuxtRouteMiddleware((to) => {
   const auth = useAuthStore()
   const path = to.path.replace(/\/+$/, '') || '/'
 
-  if (path.startsWith('/developers/')) return // public developer profile
+  if (path.startsWith('/developers/') || path.startsWith('/reviews/')) return // public profile and code review reports
   if (PUBLIC.includes(path)) {
     if (auth.isAuthenticated && path !== '/' && path !== '/auth/magic') return navigateTo(auth.homePath)
     return

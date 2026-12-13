@@ -18,6 +18,9 @@ const text = ref('')
 const sending = ref(false)
 const starting = ref(false)
 const feed = ref<HTMLElement | null>(null)
+const fileInput = ref<HTMLInputElement | null>(null)
+const uploading = ref(false)
+const downloading = ref('')
 let timer: ReturnType<typeof setInterval> | null = null
 
 const selectedId = computed(() => (typeof route.query.id === 'string' ? route.query.id : ''))
@@ -108,6 +111,40 @@ async function send() {
   } finally {
     sending.value = false
   }
+}
+
+async function attach(file?: File | null) {
+  if (!file || !selectedId.value) return
+  if (file.size > 50 * 1024 * 1024) {
+    toast.error('Файл больше 50 МБ — пришлите ссылкой на облако')
+    return
+  }
+  uploading.value = true
+  try {
+    await chats.sendFile(selectedId.value, file, text.value.trim())
+    text.value = ''
+    scrollDown()
+  } catch (e) {
+    toast.error(e)
+  } finally {
+    uploading.value = false
+    if (fileInput.value) fileInput.value.value = ''
+  }
+}
+
+async function download(f: { id: string; name: string; size: number; mime: string; createdAt: string }) {
+  downloading.value = f.id
+  try {
+    await downloadFile(f)
+  } catch (e) {
+    toast.error(e)
+  } finally {
+    downloading.value = ''
+  }
+}
+
+function dictate(t: string) {
+  text.value = text.value.trim() ? `${text.value.trim()} ${t}` : t
 }
 
 function onKey(e: KeyboardEvent) {
@@ -205,7 +242,9 @@ async function startWork() {
             <NuxtLink v-else-if="current.pilotId" to="/entrepreneur/pilots" class="btn btn--dark btn--sm">Ход работы →</NuxtLink>
           </template>
           <template v-else>
-            <NuxtLink v-if="current.pilotId" to="/developer/pilots" class="btn btn--dark btn--sm">Ход работы →</NuxtLink>
+            <NuxtLink v-if="current.pilotId" to="/developer/pilots" class="btn btn--dark btn--sm">
+              {{ current.pilotStatus === 'active' ? 'Сдать результат →' : 'Ход работы →' }}
+            </NuxtLink>
             <span v-else class="small muted">Договоритесь о деталях — заказчик сам начнёт работу с вами.</span>
           </template>
         </div>
@@ -215,13 +254,33 @@ async function startWork() {
           <template v-for="m in messages" :key="m.id">
             <p v-if="m.senderRole === 'system'" class="cv__system">{{ m.text }}</p>
             <div v-else class="cv__msg" :class="{ 'is-mine': m.mine }">
-              <p>{{ m.text }}</p>
+              <button v-if="m.file" type="button" class="cv__file" :class="{ 'is-loading': downloading === m.file.id }" @click="download(m.file)">
+                <UiIcon name="doc" :size="18" />
+                <span class="cv__file-name">{{ m.file.name }}</span>
+                <small>{{ fileSize(m.file.size) }} · скачать</small>
+              </button>
+              <p v-if="m.text">{{ m.text }}</p>
               <small>{{ timeOf(m.createdAt) }}</small>
             </div>
           </template>
         </div>
 
         <form class="cv__composer" @submit.prevent="send">
+          <button
+            type="button"
+            class="cv__attach"
+            :class="{ 'is-busy': uploading }"
+            :disabled="uploading"
+            aria-label="Прикрепить файл"
+            title="Прикрепить файл (до 50 МБ)"
+            @click="fileInput?.click()"
+          >
+            <span v-if="uploading" class="cv__spin" />
+            <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M21 11.5 12.5 20a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L10.2 17.7a1.7 1.7 0 0 1-2.4-2.4L15.5 7.6" />
+            </svg>
+          </button>
+          <input ref="fileInput" type="file" hidden @change="attach(($event.target as HTMLInputElement).files?.[0])" />
           <textarea
             v-model="text"
             rows="1"
@@ -231,6 +290,7 @@ async function startWork() {
             aria-label="Текст сообщения"
             @keydown="onKey"
           />
+          <UiVoiceButton @text="dictate" />
           <button type="submit" class="btn" :class="{ 'is-loading': sending }" :disabled="!text.trim()" aria-label="Отправить">
             <UiIcon name="arrow" :size="18" />
           </button>
@@ -495,10 +555,85 @@ async function startWork() {
   color: rgba(255, 255, 255, 0.75);
 }
 
+.cv__file {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 10px;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cv__file :deep(svg) {
+  grid-row: span 2;
+  color: var(--accent);
+}
+
+.cv__file-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv__file small {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: left !important;
+}
+
+.is-mine .cv__file {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.is-mine .cv__file :deep(svg),
+.is-mine .cv__file small {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.cv__file.is-loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.cv__attach {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.cv__attach:hover {
+  color: var(--accent);
+}
+
+.cv__spin {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
 .cv__composer {
   display: flex;
   gap: 8px;
-  align-items: flex-end;
+  align-items: center;
   padding-top: 12px;
 }
 
