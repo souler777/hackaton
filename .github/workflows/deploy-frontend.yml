@@ -1,0 +1,48 @@
+name: Deploy frontend
+
+on:
+  push:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Vercel
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Authenticate Vercel CLI
+        uses: vercel/authenticate-cli-action@v1.0.0
+        with:
+          team: ${{ vars.VERCEL_ORG_ID }}
+          policy: pol_fe43654c-72db-49c6-a7de-129665819f72
+
+      - name: Deploy
+        working-directory: frontend
+        env:
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: |
+          set -eu
+          mode=preview
+          if [ "$GITHUB_REF" = "refs/heads/main" ] || [ "$GITHUB_REF" = "refs/heads/front" ]; then
+            mode=production
+          fi
+          before="${{ github.event.before }}"
+          if [ "$mode" = "production" ] && git cat-file -e "${before}^{commit}" 2>/dev/null; then
+            if git -C "$GITHUB_WORKSPACE" diff --quiet "$before" "$GITHUB_SHA" -- frontend; then
+              echo "No frontend changes on ${GITHUB_REF}. Production stays, this push gets a preview."
+              mode=preview
+            fi
+          fi
+          if [ "$mode" = "production" ]; then
+            npx --yes vercel@latest deploy --prod --yes
+          else
+            npx --yes vercel@latest deploy --yes
+          fi
