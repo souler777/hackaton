@@ -204,6 +204,9 @@ class CodeReview(Base):
     developer_id: Mapped[str] = mapped_column(ForeignKey("developer_profiles.id", ondelete="CASCADE"), index=True)
     proof_id: Mapped[str | None] = mapped_column(ForeignKey("proofs.id", ondelete="SET NULL"))
     source: Mapped[str] = mapped_column(String(10))  # github | upload
+    # profile: evidence for the developer's skills (public); deliverable: a result handed in for a work (private)
+    purpose: Mapped[str] = mapped_column(String(20), default="profile", server_default="profile")
+    pilot_id: Mapped[str | None] = mapped_column(ForeignKey("pilots.id", ondelete="CASCADE"), index=True)
     repo_url: Mapped[str | None] = mapped_column(String(500))
     name: Mapped[str] = mapped_column(String(300), default="")
     commit_sha: Mapped[str | None] = mapped_column(String(64))
@@ -246,6 +249,41 @@ class ChatMessage(Base):
     sender_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     sender_role: Mapped[str] = mapped_column(String(20))  # entrepreneur | developer | system
     text: Mapped[str] = mapped_column(Text)
+    file_id: Mapped[str | None] = mapped_column(ForeignKey("stored_files.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+
+
+class StoredFile(Base):
+    """A file a participant sent: a chat attachment or a work result. Bytes live on disk (FILES_DIR)."""
+
+    __tablename__ = "stored_files"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("file"))
+    owner_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    chat_id: Mapped[str | None] = mapped_column(ForeignKey("chats.id", ondelete="CASCADE"), index=True)
+    pilot_id: Mapped[str | None] = mapped_column(ForeignKey("pilots.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(300))
+    size: Mapped[int] = mapped_column(Integer)
+    mime: Mapped[str] = mapped_column(String(120), default="application/octet-stream")
+    sha256: Mapped[str] = mapped_column(String(64))
+    path: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+
+
+class Deliverable(Base):
+    """A work result handed in by the developer: a repository link or a file, with an optional AI look."""
+
+    __tablename__ = "deliverables"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("dlv"))
+    pilot_id: Mapped[str] = mapped_column(ForeignKey("pilots.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # repo | file
+    url: Mapped[str | None] = mapped_column(String(500))
+    file_id: Mapped[str | None] = mapped_column(ForeignKey("stored_files.id", ondelete="SET NULL"))
+    note: Mapped[str] = mapped_column(Text, default="")
+    review_id: Mapped[str | None] = mapped_column(ForeignKey("code_reviews.id", ondelete="SET NULL"))
+    ai_status: Mapped[str] = mapped_column(String(20), default="none")  # none | running | done | failed
+    ai_summary: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
 
 
@@ -288,6 +326,8 @@ __all__ = [
     "CodeReview",
     "Chat",
     "ChatMessage",
+    "StoredFile",
+    "Deliverable",
     "MagicLink",
     "Notification",
 ]

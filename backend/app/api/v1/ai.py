@@ -3,12 +3,12 @@ access or keys. Subscription gating is not enforced on the prototype (allowed by
 
 from typing import Annotated
 
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, File, UploadFile
 from sqlalchemy import select
 
 from app.api import examples as EX
 from app import models as m
-from app.api.deps import Developer, Entrepreneur, Session, Sweeps, owned_task
+from app.api.deps import CurrentUser, Developer, Entrepreneur, Session, Sweeps, owned_task
 from app.core import clock
 from app.core.errors import forbidden, not_found
 from app.schemas.models import (
@@ -26,9 +26,11 @@ from app.schemas.models import (
     TaskRewriteRequest,
     TaskRewriteResponse,
     TaskRewriteSuggestion,
+    TranscribeResponse,
     TranslateRequest,
     TranslateResponse,
 )
+from app.services import voice
 from app.services import keys as key_rules
 from app.services import matching
 from app.services import text as tx
@@ -84,6 +86,15 @@ async def pilot_weekly(body: Annotated[PilotIdRequest, Body(openapi_examples=EX.
     pilot, task = await _owned_pilot(session, body.pilotId, user)
     days = max(1, (clock.now() - pilot.created_at).days)
     return PilotWeeklyResponse(**await get_ai().pilot_weekly(TaskText.of(task), pilot.status, days, pilot.kpi))
+
+
+# ---------- both roles ----------
+
+
+@router.post("/transcribe", response_model=TranscribeResponse, responses={503: {"description": "transcribe_unavailable"}})
+async def transcribe(user: CurrentUser, audio: UploadFile = File(..., description="Запись голоса: webm, ogg, mp3, wav, m4a")):
+    """Voice input: speech → text with Whisper. The text is only returned, nothing is stored."""
+    return TranscribeResponse(text=await voice.transcribe(user.id, audio))
 
 
 # ---------- developer ----------

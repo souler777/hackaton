@@ -52,6 +52,13 @@ class Api:
         return token
 
 
+@pytest.fixture(autouse=True)
+def _files_dir(tmp_path, monkeypatch):
+    from app.services import files
+
+    monkeypatch.setattr(files, "root", lambda: (tmp_path / "files").resolve())
+
+
 @pytest.fixture
 def client(tmp_path):
     from app.core.passwords import login_guard

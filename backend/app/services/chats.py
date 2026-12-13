@@ -105,9 +105,13 @@ async def system_note(session: AsyncSession, task: m.Task, developer_id: str, te
     await add_message(session, chat, None, "system", text)
 
 
-async def add_message(session: AsyncSession, chat: m.Chat, sender: m.User | None, role: str, text: str) -> m.ChatMessage:
+async def add_message(
+    session: AsyncSession, chat: m.Chat, sender: m.User | None, role: str, text: str, file_id: str | None = None
+) -> m.ChatMessage:
     now = clock.now()
-    msg = m.ChatMessage(chat_id=chat.id, sender_user_id=sender.id if sender else None, sender_role=role, text=text, created_at=now)
+    msg = m.ChatMessage(
+        chat_id=chat.id, sender_user_id=sender.id if sender else None, sender_role=role, text=text, created_at=now, file_id=file_id
+    )
     session.add(msg)
     chat.last_message_at = now
     if role == "entrepreneur":
@@ -139,9 +143,11 @@ async def get_chat(session: AsyncSession, chat_id: str, user: m.User) -> tuple[m
     return chat, await role_in(session, chat, user)
 
 
-async def send(session: AsyncSession, chat: m.Chat, role: str, user: m.User, text: str) -> m.ChatMessage:
+async def send(
+    session: AsyncSession, chat: m.Chat, role: str, user: m.User, text: str, file: m.StoredFile | None = None
+) -> m.ChatMessage:
     text = text.strip()
-    if not text:
+    if not text and file is None:
         raise ApiError(422, "empty_message", "Пустое сообщение.")
     recent = (
         await session.execute(
@@ -156,7 +162,7 @@ async def send(session: AsyncSession, chat: m.Chat, role: str, user: m.User, tex
     other_read_at = chat.developer_read_at if role == "entrepreneur" else chat.entrepreneur_read_at
     # Burst = the recipient still has unread messages from this sender (system messages do not count).
     other_had_unread = await _has_unread_from(session, chat, role, other_read_at)
-    msg = await add_message(session, chat, user, role, text)
+    msg = await add_message(session, chat, user, role, text, file.id if file else None)
 
     # One notification per burst: only when the recipient had nothing unread in this chat.
     if not other_had_unread:
@@ -167,7 +173,8 @@ async def send(session: AsyncSession, chat: m.Chat, role: str, user: m.User, tex
         else:
             recipient = chat.entrepreneur_id
         if recipient:
-            preview = text if len(text) <= 80 else text[:77] + "…"
+            body = text or (f"файл «{file.name}»" if file else "")
+            preview = body if len(body) <= 80 else body[:77] + "…"
             await notify(session, recipient, "chat_message", f"Новое сообщение по «{task.title if task else 'задаче'}»: {preview}")
     return msg
 
@@ -214,7 +221,9 @@ async def messages(session: AsyncSession, chat: m.Chat, after_id: str | None, li
     return list(reversed(list((await session.execute(q)).scalars())))
 
 
-def message_out(msg: m.ChatMessage, me: m.User) -> s.ChatMessage:
+def message_out(msg: m.ChatMessage, me: m.User, f: m.StoredFile | None = None) -> s.ChatMessage:
+    from app.services.files import out
+
     return s.ChatMessage(
         id=msg.id,
         chatId=msg.chat_id,
@@ -223,7 +232,16 @@ def message_out(msg: m.ChatMessage, me: m.User) -> s.ChatMessage:
         text=msg.text,
         createdAt=msg.created_at,
         mine=msg.sender_user_id == me.id,
+        file=out(f),
     )
+
+
+async def messages_out(session: AsyncSession, msgs: list[m.ChatMessage], me: m.User) -> list[s.ChatMessage]:
+    ids = {x.file_id for x in msgs if x.file_id}
+    by_id = {}
+    if ids:
+        by_id = {f.id: f for f in (await session.execute(select(m.StoredFile).where(m.StoredFile.id.in_(ids)))).scalars()}
+    return [message_out(x, me, by_id.get(x.file_id)) for x in msgs]
 
 
 async def chat_out(session: AsyncSession, chat: m.Chat, role: str, me: m.User) -> s.Chat:
@@ -246,7 +264,7 @@ async def chat_out(session: AsyncSession, chat: m.Chat, role: str, me: m.User) -
         entrepreneur=s.ChatParticipant(id=ent.id, userId=ent.id, name=ent.display_name),
         developer=s.ChatParticipant(id=dev.id, userId=dev.user_id, name=dev.name),
         myRole=role,
-        lastMessage=message_out(last, me) if last else None,
+        lastMessage=(await messages_out(session, [last], me))[0] if last else None,
         unreadCount=await unread_count(session, chat, role),
         createdAt=chat.created_at,
     )

@@ -117,6 +117,8 @@ def code_review(r: m.CodeReview, with_report: bool = True) -> s.CodeReview:
         name=r.name,
         commit=r.commit_sha,
         status=r.status,
+        purpose=r.purpose or "profile",
+        pilotId=r.pilot_id,
         stage=r.stage,
         progress=r.progress,
         errorCode=r.error_code,
@@ -126,4 +128,21 @@ def code_review(r: m.CodeReview, with_report: bool = True) -> s.CodeReview:
         report=r.report if with_report else None,
         createdAt=r.created_at,
         finishedAt=r.finished_at,
+    )
+
+
+def deliverable(d: m.Deliverable, f: m.StoredFile | None) -> s.Deliverable:
+    from app.services.files import out
+
+    return s.Deliverable(
+        id=d.id,
+        pilotId=d.pilot_id,
+        kind=d.kind,
+        url=d.url,
+        file=out(f),
+        note=d.note or "",
+        reviewId=d.review_id,
+        aiStatus=d.ai_status,
+        aiSummary=d.ai_summary,
+        createdAt=d.created_at,
     )

@@ -202,7 +202,7 @@ class MockAi:
                 "coveragePercent": 0,
                 "strengths": [],
                 "gaps": ["Нужно описание результата: что сделано, на каких данных, какие цифры. Ссылку AI не открывает."],
-                "summary": "Недостаточно данных для разбора демо.",
+                "summary": "Недостаточно данных для разбора результата.",
             }
         target_words = {w[:5]: w for w in tx.words(f"{kpi} {t.pain} {t.expected_result}") if len(w) >= 4}
         target_words = {k: v for k, v in target_words.items() if k in tx.stems(" ".join(target_words.values()))}
@@ -221,7 +221,7 @@ class MockAi:
             "coveragePercent": coverage,
             "strengths": [f"Есть по теме: {w}" for w in covered[:5]] + (["Приведены цифры по результату."] if numbers_hit else []),
             "gaps": gaps,
-            "summary": f"Демо закрывает задачу примерно на {coverage}%.",
+            "summary": f"Результат закрывает задачу примерно на {coverage}%.",
         }
 
     async def clarifying_questions(self, t: TaskText) -> list[str]:
@@ -303,7 +303,7 @@ class MockAi:
     async def code_report(self, brief: dict) -> dict:
         """Plain-language text of a code review (for everyone who opens the developer's profile)."""
         sc = brief["scores"]
-        level = {"senior": "уровня senior", "middle": "уровня middle", "junior": "начального уровня"}[sc["level"]]
+        level = {"senior": "сильного уровня", "middle": "среднего уровня", "junior": "начального уровня"}[sc["level"]]
         weak = sorted(sc["dimensions"], key=lambda d: d["score"])[:2]
         strong = sorted(sc["dimensions"], key=lambda d: -d["score"])[:2]
         summary = (

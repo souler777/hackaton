@@ -251,6 +251,24 @@ async def run(maker: async_sessionmaker[AsyncSession], review_id: str, github_ur
             "recommendations": text["recommendations"],
             "models": {**getattr(reviewer, "used", {}), "text": get_ai().name, "reviewer": reviewer.name},
         }
+        async with maker() as session:
+            current = await session.get(m.CodeReview, review_id)
+            purpose, pilot_id = current.purpose, current.pilot_id
+            if purpose == "deliverable" and pilot_id:
+                # A work result: does it close the task the entrepreneur described?
+                pilot = await session.get(m.Pilot, pilot_id)
+                task = await session.get(m.Task, pilot.task_id) if pilot else None
+                if task:
+                    from app.services.ai import TaskText
+
+                    described = f"{overview['purpose']}\n{overview['summary']}\n{text['businessSummary']}\n" + "\n".join(
+                        x["text"] for x in overview["strengths"]
+                    )
+                    report["taskFit"] = await get_ai().demo_review(TaskText.of(task), pilot.kpi, described, None)
+        if purpose == "deliverable":
+            await _set(maker, review_id, status="done", stage="Готово", progress=100, report=report,
+                       overall_score=scores["overall"], level=scores["level"], finished_at=clock.now())
+            return
         await _set(maker, review_id, stage="Обновляем компетенции", progress=96)
 
         # A finished review counts as evidence for the developer's expertise. "done" and the
