@@ -738,12 +738,6 @@ function forDevelopers() {
   }
 }
 
-@media (max-width: 380px) {
-  .land__nav :deep(.logo__word) {
-    display: none;
-  }
-}
-
 @media (max-width: 760px) {
   .land__hero-head {
     grid-template-columns: minmax(0, 1fr);

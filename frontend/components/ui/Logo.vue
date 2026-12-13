@@ -1,12 +1,28 @@
 <script setup lang="ts">
-/** «Ключ» mark: four blue diamonds forming one, as in the Figma file. `pill` wraps it in a white capsule. */
+/** «Ключ»: контурный ромб. В шапке слово выезжает, когда ромб прокручивается. */
 withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { to: '/' })
 </script>
 
 <template>
   <NuxtLink :to="to" class="logo" :class="{ 'logo--pill': pill, 'logo--dark': dark }" aria-label="Ключ — на главную">
-    <span class="logo__mark" aria-hidden="true"><i /><i /><i /><i /></span>
-    <span class="logo__word">ключ</span>
+    <span class="logo__mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none">
+        <rect
+          x="6.6"
+          y="6.6"
+          width="18.8"
+          height="18.8"
+          rx="4.4"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linejoin="round"
+          transform="rotate(45 16 16)"
+        />
+      </svg>
+    </span>
+    <span class="logo__reveal">
+      <span class="logo__word">Ключ</span>
+    </span>
   </NuxtLink>
 </template>
 
@@ -17,18 +33,25 @@ withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { t
   gap: 10px;
   font-family: var(--font-display);
   font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   color: var(--ink);
   white-space: nowrap;
 }
 
 .logo--pill {
   height: 46px;
-  padding: 0 22px 0 16px;
+  padding: 0 10px;
+  gap: 0;
   border-radius: var(--pill);
   background: #fff;
   color: var(--ink);
+  transition: padding 0.5s var(--ease);
+}
+
+.logo--pill:hover,
+.logo--pill:focus-visible {
+  padding: 0 16px 0 12px;
 }
 
 .logo--dark {
@@ -40,31 +63,85 @@ withDefaults(defineProps<{ to?: string; pill?: boolean; dark?: boolean }>(), { t
 }
 
 .logo__mark {
-  position: relative;
-  width: 22px;
-  height: 22px;
-  transition: transform 0.6s var(--ease);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--accent);
+  transition: transform 0.7s var(--ease);
 }
 
-.logo__mark i {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  border-radius: 1px;
-  background: var(--accent);
-  transform: rotate(45deg);
-  transition: transform 0.5s var(--ease);
+.logo__mark svg {
+  width: 34px;
+  height: 34px;
 }
 
-.logo__mark i:nth-child(1) { left: 7px; top: 1px; }
-.logo__mark i:nth-child(2) { left: 1px; top: 7px; }
-.logo__mark i:nth-child(3) { left: 13px; top: 7px; }
-.logo__mark i:nth-child(4) { left: 7px; top: 13px; }
-
-.logo:hover .logo__mark {
-  transform: rotate(90deg);
+.logo:hover .logo__mark,
+.logo:focus-visible .logo__mark {
+  transform: rotate(360deg);
 }
 
-.logo:hover .logo__mark i:nth-child(1) { transform: rotate(45deg) translate(-1px, -1px); }
-.logo:hover .logo__mark i:nth-child(4) { transform: rotate(45deg) translate(1px, 1px); }
+.logo__reveal {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.logo__word {
+  min-width: 0;
+  overflow: hidden;
+  text-transform: uppercase;
+}
+
+.logo--pill .logo__reveal {
+  grid-template-columns: 0fr;
+  margin-left: 0;
+  transition:
+    grid-template-columns 0.5s var(--ease),
+    margin-left 0.5s var(--ease);
+}
+
+.logo--pill .logo__word {
+  opacity: 0;
+  transform: translateX(-10px);
+  transition:
+    opacity 0.35s ease,
+    transform 0.5s var(--ease);
+}
+
+.logo--pill:hover .logo__reveal,
+.logo--pill:focus-visible .logo__reveal {
+  grid-template-columns: 1fr;
+  margin-left: 10px;
+}
+
+.logo--pill:hover .logo__word,
+.logo--pill:focus-visible .logo__word {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo__mark,
+  .logo--pill,
+  .logo--pill .logo__reveal,
+  .logo--pill .logo__word {
+    transition: none;
+  }
+
+  .logo:hover .logo__mark,
+  .logo:focus-visible .logo__mark {
+    transform: none;
+  }
+
+  .logo--pill .logo__reveal {
+    grid-template-columns: 1fr;
+    margin-left: 10px;
+  }
+
+  .logo--pill .logo__word {
+    opacity: 1;
+    transform: none;
+  }
+}
 </style>
