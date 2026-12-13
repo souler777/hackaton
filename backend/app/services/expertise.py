@@ -53,6 +53,13 @@ async def recompute(
                 mapped.append(item)
             item["evidenceIds"].append(r.id)
 
+    # One category per name: the AI map and the code reviews may both name the same category.
+    merged: dict[str, dict] = {}
+    for item in mapped:
+        into = merged.setdefault(item["name"], {**item, "evidenceIds": []})
+        into["evidenceIds"].extend(item["evidenceIds"])
+    mapped = list(merged.values())
+
     profile.categories.clear()
     await session.flush()
     for item in mapped:
@@ -61,7 +68,7 @@ async def recompute(
         n_reviews = sum(1 for i in ids if i in review_points)
         n_proofs = len(ids) - n_pilots - n_reviews
         score = float(min(100, PROOF_POINTS * n_proofs + PILOT_POINTS * n_pilots + sum(review_points[i] for i in ids if i in review_points)))
-        facts = f"Доказательств: {n_proofs}, подтверждённых пилотов: {n_pilots}, проверенных проектов: {n_reviews}."
+        facts = f"Доказательств: {n_proofs}, подтверждённых работ: {n_pilots}, проверенных проектов: {n_reviews}."
         profile.categories.append(
             m.ExpertiseCategory(
                 name=item["name"],

@@ -99,7 +99,12 @@ async def ai_review(id: str, user: Entrepreneur, session: Session):
 
 
 @router.post("/tasks/{id}/publish", response_model=Task, responses={400: {"description": "task_unrealistic"}})
-async def publish(id: str, user: Entrepreneur, session: Session, force: bool = Query(False)):
+async def publish(
+    id: str,
+    user: Entrepreneur,
+    session: Session,
+    force: bool = Query(False, description="Опубликовать вопреки вердикту AI; на карточке будет пометка publishedForced"),
+):
     task = await owned_task(session, id, user)
     await rules.publish(session, task, force)
     await session.flush()

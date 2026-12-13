@@ -37,8 +37,8 @@ SWAGGER_GUIDE = """
 ### Сценарии
 - **Регистрация:** `POST /auth/magic-link` со своей почтой → код из письма в `POST /auth/magic-link/verify` → Authorize → `PATCH /auth/me/onboarding` (тип аккаунта).
 - **Задача:** под `demo@` → `POST /tasks` (пример «Хорошее ТЗ») → `POST /tasks/{id}/publish` → `GET /tasks/{id}/matches`.
-- **Пилот → ключ:** под `owner@` → `POST /role-swaps` → обе стороны `POST /role-swaps/{id}/submit` (второй ответ — под `anna@`) → `POST /pilots` → под `anna@` `POST /pilots/{id}/submit` → под `owner@` `POST /pilots/{id}/confirm`.
-- **Быстрый ключ:** под `demo@` → `POST /pilots/pilot-1/confirm` → в ответе ключ Ильи на 14 дней.
+- **Чат → работа → ключ:** под `owner@` → `POST /chats` (`taskId` + `developerId` из подборки) → переписка `POST /chats/{id}/messages` (ответ — под `anna@`) → `POST /pilots` (`taskId`, `developerId`) → под `anna@` `POST /pilots/{id}/submit` → под `owner@` `POST /pilots/{id}/confirm`. Разработчик может сам откликнуться на заказ: `POST /chats` с одним `taskId`.
+- **Быстрый ключ и чат:** под `demo@` → `POST /pilots/pilot-1/confirm` → в ответе ключ Ильи на 14 дней и `chatId` → `POST /chats/{chatId}/messages`; ответ Ильи — под `ilya@`.
 - **Проверка кода:** под разработчиком `POST /code-reviews` или загрузка ZIP → `GET /code-reviews/{id}` до `done` (3–5 минут).
 """
 

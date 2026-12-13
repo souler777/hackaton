@@ -251,16 +251,21 @@ async def run(maker: async_sessionmaker[AsyncSession], review_id: str, github_ur
             "recommendations": text["recommendations"],
             "models": {**getattr(reviewer, "used", {}), "text": get_ai().name, "reviewer": reviewer.name},
         }
-        await _set(
-            maker, review_id, status="done", stage="Готово", progress=100, report=report,
-            overall_score=scores["overall"], level=scores["level"], finished_at=clock.now(),
-        )
+        await _set(maker, review_id, stage="Обновляем компетенции", progress=96)
 
-        # A finished review counts as evidence for the developer's expertise.
+        # A finished review counts as evidence for the developer's expertise. "done" and the
+        # recompute share one transaction: a client that sees "done" and recomputes on its own
+        # must not run in parallel with this recompute (both would re-insert the categories).
         from app.services import expertise
 
         async with maker() as session:
             review = await session.get(m.CodeReview, review_id)
+            for k, v in dict(
+                status="done", stage="Готово", progress=100, report=report,
+                overall_score=scores["overall"], level=scores["level"], finished_at=clock.now(),
+            ).items():
+                setattr(review, k, v)
+            await session.flush()
             profile = await session.get(m.DeveloperProfile, review.developer_id)
             await session.refresh(profile, ["proofs", "categories"])
             await expertise.recompute(session, profile)

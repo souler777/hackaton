@@ -28,7 +28,10 @@ async def run_review(task: m.Task) -> dict:
 def apply_write(task: m.Task, data: dict) -> None:
     mapping = {"expectedResult": "expected_result"}
     for field, value in data.items():
-        if value is not None:
+        if field == "budget":
+            # 0 or an explicit null both mean «по договорённости»
+            task.budget = value or None
+        elif value is not None:
             setattr(task, mapping.get(field, field), value)
 
 
@@ -77,6 +80,8 @@ async def publish(session: AsyncSession, task: m.Task, force: bool) -> m.Task:
     s = get_settings()
     now = clock.now()
     await assign_pain_id(session, task)
+    # The owner may publish past the AI verdict, but the card says so to developers.
+    task.published_forced = bool(task.unrealistic and force)
     task.status = "published"
     task.published_at = now
     task.expires_at = now + timedelta(days=s.TASK_TTL_DAYS)

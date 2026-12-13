@@ -112,7 +112,7 @@ async def grant_for_confirmed_pilot(session: AsyncSession, pilot: m.Pilot, task:
         session,
         pilot.developer_id,
         "key_granted",
-        f"Ключ на боль «{key.pain_label}» выдан на {s.KEY_TTL_DAYS} дней. Похожие заказы теперь видите только вы.",
+        f"Ключ на задачу «{key.pain_label}» выдан на {s.KEY_TTL_DAYS} дней. Похожие заказы теперь видите только вы.",
     )
     return key
 
@@ -128,7 +128,7 @@ async def revoke(session: AsyncSession, key: m.Key, reason: str) -> m.Key:
         session,
         key.holder_developer_id,
         "key_revoked",
-        f"Ключ на боль «{key.pain_label}» отозван: {REVOKE_TEXT.get(reason, reason)}.",
+        f"Ключ на задачу «{key.pain_label}» отозван: {REVOKE_TEXT.get(reason, reason)}.",
     )
     return key
 

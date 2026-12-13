@@ -18,6 +18,7 @@ tags:
   - name: role-swaps
   - name: ai
   - name: code-reviews
+  - name: chats
 paths:
   /auth/register:
     post:
@@ -882,6 +883,99 @@ paths:
                 items:
                   $ref: '#/components/schemas/CodeReview'
 
+  /chats:
+    post:
+      tags: [chats]
+      summary: Entrepreneur opens a chat with the pilot's developer (idempotent)
+      description: >
+        Чат «заказчик ↔ разработчик» по задаче. Открывается автоматически при POST /pilots/{id}/confirm
+        (chatId в ответе) или этим запросом по активному пилоту. Повторный вызов возвращает тот же чат (200).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chat'
+        '409':
+          description: pilot_not_chattable (пилот провален)
+    get:
+      tags: [chats]
+      summary: My chats (as entrepreneur or developer), recent first
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Chat'
+  /chats/{id}:
+    get:
+      tags: [chats]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chat'
+  /chats/{id}/messages:
+    get:
+      tags: [chats]
+      summary: Messages — latest page, or only newer than `after` (polling)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - { name: after, in: query, schema: { type: string }, description: id последнего полученного сообщения }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: markRead, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: OK (oldest first)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChatMessage'
+    post:
+      tags: [chats]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatMessageCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+        '429':
+          description: too_many_requests (больше 30 сообщений в минуту)
+  /chats/{id}/read:
+    post:
+      tags: [chats]
+      summary: Mark the chat as read for the current user
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: OK
+
 components:
   securitySchemes:
     bearerAuth:
@@ -991,6 +1085,50 @@ components:
             recommendations[], models. Полное описание — backend/FUNCTIONS.md.
         createdAt: { type: string, format: date-time }
         finishedAt: { type: string, format: date-time, nullable: true }
+    ChatCreate:
+      type: object
+      required: [pilotId]
+      properties:
+        pilotId: { type: string }
+    ChatParticipant:
+      type: object
+      required: [id, userId, name]
+      properties:
+        id: { type: string, description: 'entrepreneur: id пользователя; developer: id профиля' }
+        userId: { type: string }
+        name: { type: string }
+    ChatMessage:
+      type: object
+      required: [id, chatId, senderRole, text, createdAt, mine]
+      properties:
+        id: { type: string }
+        chatId: { type: string }
+        senderRole: { type: string, enum: [entrepreneur, developer, system] }
+        senderUserId: { type: string, nullable: true }
+        text: { type: string }
+        createdAt: { type: string, format: date-time }
+        mine: { type: boolean }
+    ChatMessageCreate:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 4000 }
+    Chat:
+      type: object
+      required: [id, taskId, taskTitle, entrepreneur, developer, myRole, unreadCount, createdAt]
+      properties:
+        id: { type: string }
+        taskId: { type: string }
+        taskTitle: { type: string }
+        pilotId: { type: string, nullable: true }
+        entrepreneur: { $ref: '#/components/schemas/ChatParticipant' }
+        developer: { $ref: '#/components/schemas/ChatParticipant' }
+        myRole: { type: string, enum: [entrepreneur, developer] }
+        lastMessage:
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/ChatMessage' }]
+        unreadCount: { type: integer }
+        createdAt: { type: string, format: date-time }
     MagicLinkRequest:
       type: object
       required: [email]
@@ -1229,6 +1367,10 @@ components:
       required: [pilot]
       properties:
         pilot: { $ref: '#/components/schemas/Pilot' }
+        chatId:
+          type: string
+          nullable: true
+          description: Чат с разработчиком, открытый после подтверждения (понравился пилот → в чат)
         key:
           nullable: true
           allOf: [{ $ref: '#/components/schemas/Key' }]

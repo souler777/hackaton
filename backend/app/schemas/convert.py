@@ -4,7 +4,7 @@ from app import models as m
 from app.schemas import models as s
 
 
-def user(u: m.User) -> s.User:
+def user(u: m.User, developer_id: str | None = None) -> s.User:
     return s.User(
         id=u.id,
         email=u.email,
@@ -12,6 +12,9 @@ def user(u: m.User) -> s.User:
         workFormat=u.work_format,
         companyVerified=u.company_verified,
         displayName=u.display_name,
+        developerId=developer_id,
+        companyName=u.company_name,
+        phone=u.phone,
     )
 
 
@@ -24,9 +27,11 @@ def task(t: m.Task) -> s.Task:
         constraints=t.constraints,
         expectedResult=t.expected_result,
         kpi=t.kpi,
+        budget=t.budget,
         status=t.status,
         aiFlags=list(t.ai_flags or []),
         unrealistic=t.unrealistic,
+        publishedForced=bool(t.published_forced),
         entrepreneurId=t.entrepreneur_id,
         painId=t.pain_id,
         publishedAt=t.published_at,

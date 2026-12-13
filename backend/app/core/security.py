@@ -11,9 +11,14 @@ TokenType = Literal["access", "refresh"]
 ALGORITHM = "HS256"
 
 
+# 11 rounds ≈ 0.15 s on the 1-CPU server (12 took ~0.3 s and made parallel sign-ups queue for seconds).
+# Still above the OWASP minimum of 10. Old hashes with 12 rounds keep working.
+BCRYPT_ROUNDS = 11
+
+
 def hash_password(password: str) -> str:
     # bcrypt only looks at the first 72 bytes; truncate explicitly instead of raising.
-    return bcrypt.hashpw(password.encode("utf-8")[:72], bcrypt.gensalt()).decode("ascii")
+    return bcrypt.hashpw(password.encode("utf-8")[:72], bcrypt.gensalt(BCRYPT_ROUNDS)).decode("ascii")
 
 
 def verify_password(password: str, hashed: str) -> bool:

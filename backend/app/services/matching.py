@@ -12,6 +12,9 @@ from app.services import text as tx
 from app.services.ai_dictionaries import CATEGORY_KEYWORDS
 
 
+VERDICT_RU = {"expert": "эксперт", "partial": "уверенно", "weak": "начальный"}
+
+
 @dataclass
 class DevContext:
     profile: m.DeveloperProfile
@@ -51,13 +54,13 @@ def score(dev: DevContext, task: m.Task) -> tuple[float, str, list[str]]:
             best_sim, best_task = sim, done
     if best_task and best_sim >= 0.25:
         total += 40 * min(1.0, best_sim * 1.25)
-        reasons.append(f"подтверждённый пилот по похожей боли: «{best_task.title}»")
+        reasons.append(f"подтверждённый результат по похожей задаче: «{best_task.title}»")
 
     # 2. Confirmed pilots in the same industry.
     same_industry = sum(1 for d in dev.confirmed if tx.normalize_industry(d.industry) == industry and industry != "general")
     if same_industry:
         total += 7.5 * min(2, same_industry)
-        reasons.append(f"{same_industry} подтверждённ. пилот(а) в отрасли «{task.industry}»")
+        reasons.append(f"подтверждённых работ в отрасли «{task.industry}»: {same_industry}")
 
     # 3. AI-verified categories relevant to the task.
     best_cat, best_cat_score = None, 0.0
@@ -68,7 +71,7 @@ def score(dev: DevContext, task: m.Task) -> tuple[float, str, list[str]]:
             best_cat, best_cat_score = cat, cat.score
     if best_cat:
         total += 25 * best_cat_score / 100
-        reasons.append(f"компетенция «{best_cat.name}» — {round(best_cat_score)}/100 ({best_cat.verdict})")
+        reasons.append(f"навык «{best_cat.name}» — {round(best_cat_score)}/100 ({VERDICT_RU.get(best_cat.verdict, best_cat.verdict)})")
 
     # 4. Proofs close to the task.
     best_proof, best_proof_sim = None, 0.0
@@ -80,10 +83,24 @@ def score(dev: DevContext, task: m.Task) -> tuple[float, str, list[str]]:
         total += 20 * min(1.0, best_proof_sim * 1.5)
         reasons.append(f"кейс «{best_proof.title}»")
 
+    # 5. No direct evidence yet, but a verified profile: a small base from the overall index, so new developers
+    #    with checked projects appear in the list (below anyone with real evidence on this task).
+    if total == 0 and dev.profile.categories:
+        index = sum(c.score for c in dev.profile.categories) / len(dev.profile.categories)
+        total = 3 + 9 * index / 100
+        top = max(dev.profile.categories, key=lambda c: c.score)
+        reasons.append(f"прямых совпадений нет; проверенный профиль, сильнее всего — «{top.name}» ({round(top.score)}/100)")
+
     percent = round(min(99.0, total))
-    rationale = _sentence("; ".join(reasons)) if reasons else "Нет подтверждённых фактов по этой боли."
+    rationale = _sentence("; ".join(reasons)) if reasons else "Нет подтверждённых фактов по этой задаче."
     categories = [c.name for c in dev.profile.categories]
     return percent, rationale, categories
+
+
+def budget_label(task: m.Task) -> str:
+    if task.budget:
+        return f"{task.budget:,} ₽".replace(",", " ")
+    return tx.parse_budget(task.expected_result)
 
 
 def _sentence(text: str) -> str:
