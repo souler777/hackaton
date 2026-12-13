@@ -98,7 +98,7 @@ function forDevelopers() {
           <button type="button" class="card card--blue card--hover land__path" @click="forDevelopers">
             <div class="card__top">
               <p class="eyebrow">02 / Для разработчиков</p>
-              <UiIcon name="grid" :size="26" />
+              <UiIcon name="code" :size="26" />
             </div>
             <h2 class="land__path-title">У меня есть<br />решение</h2>
             <p class="muted">Подтвердите опыт и получайте подходящие бизнес-задачи.</p>
