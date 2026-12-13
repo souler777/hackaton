@@ -53,7 +53,11 @@ def score(facts: dict, findings: list[dict], ai_complete: bool) -> dict:
             minor_spent[fd["category"]] = spent + p
         raw[fd["category"]] -= p
 
-    dims = [{"key": k, "title": t, "weight": w, "score": _clamp(raw[k])} for k, t, w in DIMENSIONS]
+    why = explain(facts, findings)
+    dims = [
+        {"key": k, "title": t, "weight": w, "score": _clamp(raw[k]), "verdict": verdict(_clamp(raw[k])), "explain": why[k]}
+        for k, t, w in DIMENSIONS
+    ]
     overall = _clamp(sum(d["score"] * d["weight"] for d in dims) / sum(w for _, _, w in DIMENSIONS))
     src = facts["sourceLines"]
     if overall >= 80 and src >= 2000:
@@ -85,3 +89,80 @@ def readiness(facts: dict, findings: list[dict]) -> list[dict]:
         {"item": "Нет известных уязвимостей в зависимостях", "ok": not facts.get("vulnerabilities")},
         {"item": "Нет критических проблем", "ok": not critical},
     ]
+
+
+MEANING = {
+    "architecture": "Насколько удачно код разделён на части: легко ли его менять и развивать.",
+    "codeQuality": "Аккуратность кода: единый стиль, проверка типов, нет копипасты.",
+    "reliability": "Есть ли автотесты и автопроверки — от них зависит, сломается ли что-то при доработке.",
+    "security": "Нет ли паролей и ключей в коде, уязвимых библиотек и других дыр.",
+    "maintainability": "Сколько сил уйдёт у другого разработчика, чтобы разобраться и поддерживать проект.",
+    "performance": "Нет ли мест, которые будут тормозить под нагрузкой.",
+    "documentation": "Можно ли по README понять, что это и как запустить.",
+    "devops": "Готовность к запуску на сервере: Docker, автосборка, пример настроек.",
+}
+
+
+def verdict(score: int) -> str:
+    if score >= 80:
+        return "хорошо"
+    if score >= 60:
+        return "нормально, есть замечания"
+    if score >= 40:
+        return "слабо"
+    return "плохо"
+
+
+def explain(f: dict, findings: list[dict]) -> dict[str, list[str]]:
+    """Why each dimension got its score — plain sentences built from the facts, for people who do not read code."""
+    c = f["complexity"]
+    vulns = f.get("vulnerabilities") or []
+    out: dict[str, list[str]] = {k: [MEANING[k]] for k, _, _ in DIMENSIONS}
+    test_pct = round(f["testRatio"] * 100)
+    out["reliability"].append(
+        f"Тестов: {f['testLines']} строк — это {test_pct}% от объёма кода." if f["testLines"] else "Автотестов нет — ошибки ловятся только вручную."
+    )
+    out["reliability"].append("Настроена автосборка (CI)." if f["ci"] else "Автосборки (CI) нет.")
+    out["codeQuality"].append("Есть линтер — стиль кода проверяется автоматически." if f["lintConfig"] else "Линтера нет — стиль не проверяется.")
+    out["codeQuality"].append("Включена проверка типов." if f["typeConfig"] else "Проверки типов нет.")
+    if f["duplication"] > 0.03:
+        out["codeQuality"].append(f"Повторяющегося кода около {round(f['duplication'] * 100)}%.")
+    out["security"].append(f"Найдено секретов в коде: {len(f['secrets'])}." if f["secrets"] else "Паролей и ключей в коде не найдено.")
+    if f.get("vulnerabilities") is None:
+        out["security"].append("Уязвимости библиотек проверить не удалось.")
+    else:
+        out["security"].append(f"Уязвимых библиотек: {len(vulns)}." if vulns else "Известных уязвимостей в библиотеках нет.")
+    if f["injections"]:
+        out["security"].append("В коде есть текст, который пытается повлиять на оценку AI.")
+    out["maintainability"].append(
+        f"Сложных функций — {round(c['complexShare'] * 100)}%, средняя сложность {c['avgComplexity']}."
+    )
+    if f["todoCount"]:
+        out["maintainability"].append(f"Незакрытых пометок TODO: {f['todoCount']}.")
+    readme = f["readmeChars"]
+    out["documentation"].append(
+        "README нет." if readme == 0 else f"README короткий ({readme} символов)." if readme < 500 else f"README подробный ({readme} символов)."
+    )
+    out["documentation"].append("Лицензия указана." if f["license"] else "Лицензии нет.")
+    out["devops"].append(
+        "Есть: " + ", ".join(x for x, ok in (("Docker", f["docker"]), ("CI", f["ci"]), ("пример настроек .env", f["envExample"]),
+                                             ("lock-файл зависимостей", bool(f.get("hasLockfile")))) if ok) + "."
+        if any((f["docker"], f["ci"], f["envExample"], f.get("hasLockfile")))
+        else "Нет ни Docker, ни CI, ни примера настроек — запуск на сервере потребует ручной работы."
+    )
+    by_cat: dict[str, list[dict]] = {}
+    for fd in findings:
+        by_cat.setdefault(fd["category"], []).append(fd)
+    for key, items in by_cat.items():
+        if key not in out:
+            continue
+        crit = sum(1 for x in items if x["severity"] == "critical")
+        major = sum(1 for x in items if x["severity"] == "major")
+        minor = len(items) - crit - major
+        parts = [p for p in (crit and f"критичных: {crit}", major and f"серьёзных: {major}", minor and f"мелких: {minor}") if p]
+        out[key].append("Замечания AI — " + ", ".join(parts) + ". Подробности ниже.")
+    if not by_cat.get("architecture"):
+        out["architecture"].append("Серьёзных проблем в устройстве проекта AI не нашёл.")
+    if not by_cat.get("performance"):
+        out["performance"].append("Узких мест по скорости AI не нашёл.")
+    return out

@@ -38,23 +38,9 @@ async def create_task(body: Annotated[TaskWrite, Body(openapi_examples=EX.TASK_C
 
 
 def _extract_text(name: str, data: bytes) -> str:
-    lower = name.lower()
-    if lower.endswith(".docx"):
-        try:
-            with zipfile.ZipFile(io.BytesIO(data)) as z:
-                xml = z.read("word/document.xml").decode("utf-8", "replace")
-        except (zipfile.BadZipFile, KeyError):
-            return ""
-        xml = re.sub(r"</w:p>", "\n", xml)
-        return re.sub(r"<[^>]+>", "", xml)
-    if lower.endswith((".txt", ".md", ".csv")):
-        for enc in ("utf-8", "cp1251"):
-            try:
-                return data.decode(enc)
-            except UnicodeDecodeError:
-                continue
-    # PDF/DOC: no parser on the prototype — the roadmap step fills the fields.
-    return ""
+    from app.services.extract import text_of
+
+    return text_of(name, data)
 
 
 @router.post("/tasks/upload", response_model=Task, status_code=201)

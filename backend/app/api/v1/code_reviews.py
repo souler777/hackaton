@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.api import examples as EX
 from app import models as m
-from app.api.deps import Developer, Session
+from app.api.deps import Developer, OptionalUser, Session
 from app.core.config import get_settings
 from app.core.errors import ApiError, conflict, not_found
 from app.schemas import convert
@@ -49,7 +49,9 @@ async def _start(request: Request, session, profile: m.DeveloperProfile, consent
     if proof_id and not any(p.id == proof_id for p in profile.proofs):
         raise not_found("proof_not_found")
     mine = (
-        await session.execute(select(m.CodeReview).where(m.CodeReview.developer_id == profile.id))
+        await session.execute(
+            select(m.CodeReview).where(m.CodeReview.developer_id == profile.id, m.CodeReview.purpose == "profile")
+        )
     ).scalars().all()
     repo_key = _repo_key(repo_url) if source == "github" else None
     same = [r for r in mine if _same_project(r, source, repo_key, name)]
@@ -110,7 +112,9 @@ async def start_upload_review(
 @router.get("/developers/me/code-reviews", response_model=list[CodeReview])
 async def my_reviews(profile: Developer, session: Session):
     res = await session.execute(
-        select(m.CodeReview).where(m.CodeReview.developer_id == profile.id).order_by(m.CodeReview.created_at.desc())
+        select(m.CodeReview)
+        .where(m.CodeReview.developer_id == profile.id, m.CodeReview.purpose == "profile")
+        .order_by(m.CodeReview.created_at.desc())
     )
     return [convert.code_review(r, with_report=False) for r in res.scalars()]
 
@@ -122,16 +126,39 @@ async def developer_reviews(id: str, session: Session):
         raise not_found("developer_not_found")
     res = await session.execute(
         select(m.CodeReview)
-        .where(m.CodeReview.developer_id == id, m.CodeReview.status == "done")
+        .where(m.CodeReview.developer_id == id, m.CodeReview.status == "done", m.CodeReview.purpose == "profile")
         .order_by(m.CodeReview.finished_at.desc())
     )
     return [convert.code_review(r, with_report=False) for r in res.scalars()]
 
 
 @router.get("/code-reviews/{id}", response_model=CodeReview)
-async def get_review(id: str, session: Session):
-    """Public: status while running, the full report when done."""
+async def get_review(id: str, session: Session, user: OptionalUser):
+    """Profile reviews are public. A review of a work result is shown only to the two participants."""
     review = await session.get(m.CodeReview, id)
     if review is None:
         raise not_found("code_review_not_found")
+    if review.purpose == "deliverable":
+        from app.services import deliverables
+
+        if user is None or not await deliverables.is_participant(session, review.pilot_id, user):
+            raise not_found("code_review_not_found")
     return convert.code_review(review)
+
+
+async def start_deliverable_review(request: Request, session, pilot: m.Pilot, repo_url: str | None, name: str,
+                                   upload: bytes | None) -> m.CodeReview:
+    """Code review of a work result: no profile limits, not counted as the developer's skill evidence."""
+    if not get_settings().CODE_REVIEW_ENABLED:
+        raise ApiError(503, "code_review_disabled", "Проверка кода временно отключена.")
+    review = m.CodeReview(
+        developer_id=pilot.developer_id, source="github" if repo_url else "upload", repo_url=repo_url,
+        name=name, purpose="deliverable", pilot_id=pilot.id,
+    )
+    session.add(review)
+    await session.flush()
+    await session.commit()
+    position = request.app.state.review_queue.put(Job(review.id, repo_url, upload, name))
+    if position > 1:
+        review.stage = f"В очереди: {position}-й"
+    return review

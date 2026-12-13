@@ -41,7 +41,9 @@ async def recompute(
 
     # Finished code reviews: their AI-confirmed categories get the review as evidence.
     reviews = await session.execute(
-        select(m.CodeReview).where(m.CodeReview.developer_id == profile.id, m.CodeReview.status == "done")
+        select(m.CodeReview).where(
+            m.CodeReview.developer_id == profile.id, m.CodeReview.status == "done", m.CodeReview.purpose == "profile"
+        )
     )
     review_points: dict[str, int] = {}
     by_name = {item["name"]: item for item in mapped}

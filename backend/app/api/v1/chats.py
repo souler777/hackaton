@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Query, Response
+from fastapi import APIRouter, Body, File, Form, Query, Response, UploadFile
 from sqlalchemy import or_, select
 
 from app.api import examples as EX
@@ -11,6 +11,7 @@ from app.api.deps import CurrentUser, Session
 from app.core.errors import ApiError, conflict, forbidden, not_found
 from app.schemas.models import Chat, ChatCreate, ChatMessage, ChatMessageCreate
 from app.services import chats as svc
+from app.services import files as file_store
 from app.services import keys as key_rules
 
 router = APIRouter()
@@ -101,7 +102,7 @@ async def list_messages(
     items = await svc.messages(session, chat, after, limit)
     if markRead:
         svc.mark_read(chat, role)
-    return [svc.message_out(msg, user) for msg in items]
+    return await svc.messages_out(session, items, user)
 
 
 @router.post("/chats/{id}/messages", response_model=ChatMessage, status_code=201)
@@ -111,6 +112,21 @@ async def send_message(
     chat, role = await svc.get_chat(session, id, user)
     msg = await svc.send(session, chat, role, user, body.text)
     return svc.message_out(msg, user)
+
+
+@router.post("/chats/{id}/files", response_model=ChatMessage, status_code=201)
+async def send_file(
+    id: str,
+    user: CurrentUser,
+    session: Session,
+    file: UploadFile = File(..., description="Любой файл до FILE_MAX_MB (по умолчанию 50 МБ)"),
+    text: str = Form("", max_length=4000, description="Подпись к файлу"),
+):
+    """Send a file in the chat. The other side downloads it through GET /files/{id}."""
+    chat, role = await svc.get_chat(session, id, user)
+    stored = await file_store.save(session, file, user, chat_id=chat.id)
+    msg = await svc.send(session, chat, role, user, text, stored)
+    return svc.message_out(msg, user, stored)
 
 
 @router.post("/chats/{id}/read", status_code=204, response_class=Response)

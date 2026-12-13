@@ -64,6 +64,15 @@ class Settings(BaseSettings):
     GITHUB_TOKEN: str = ""  # optional: raises GitHub API limits, needed for private repos
     OSV_ENABLED: bool = True  # vulnerable dependency lookup in api.osv.dev
 
+    # Files in chats and work results (stored on disk, served only to the participants)
+    FILES_DIR: str = "./data/files"
+    FILE_MAX_MB: int = 50
+
+    # Voice input: Whisper through Infron (OpenAI-compatible /audio/transcriptions)
+    WHISPER_MODEL: str = "openai/whisper-1/audio-to-text"
+    TRANSCRIBE_MAX_MB: int = 10
+    TRANSCRIBE_PER_HOUR: int = 40
+
     # Product rules (docs/domain.md, docs/integration.md)
     KEY_TTL_DAYS: int = 14
     KEY_AFK_DAYS: int = 5

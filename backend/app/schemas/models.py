@@ -394,6 +394,10 @@ class CodeReview(BaseModel):
     error: Optional[str] = None
     overallScore: Optional[int] = None
     level: Optional[Literal["junior", "middle", "senior"]] = None
+    purpose: Literal["profile", "deliverable"] = Field(
+        default="profile", description="profile — подтверждение навыков (публично); deliverable — результат работы (только участникам)"
+    )
+    pilotId: Optional[str] = None
     report: Optional[dict] = Field(
         default=None,
         description="Полный отчёт: passport, summary, scores, strengths, findings, security, hotspots, metrics, "
@@ -424,6 +428,14 @@ class ChatParticipant(BaseModel):
     name: str
 
 
+class FileInfo(BaseModel):
+    id: str
+    name: str
+    size: int
+    mime: str
+    createdAt: datetime
+
+
 class ChatMessage(BaseModel):
     id: str
     chatId: str
@@ -432,6 +444,7 @@ class ChatMessage(BaseModel):
     text: str
     createdAt: datetime
     mine: bool = Field(description="Сообщение текущего пользователя")
+    file: Optional[FileInfo] = Field(default=None, description="Вложение: скачать через GET /files/{id}")
 
 
 class ChatMessageCreate(BaseModel):
@@ -451,3 +464,51 @@ class Chat(BaseModel):
     lastMessage: Optional[ChatMessage] = None
     unreadCount: int
     createdAt: datetime
+
+
+# ---------- work results, developer works, live updates, voice ----------
+
+
+class Deliverable(BaseModel):
+    id: str
+    pilotId: str
+    kind: Literal["repo", "file"]
+    url: Optional[str] = None
+    file: Optional[FileInfo] = None
+    note: str = ""
+    reviewId: Optional[str] = Field(default=None, description="Ревью кода (для репозитория или ZIP): GET /code-reviews/{id}")
+    aiStatus: Literal["none", "running", "done", "failed"] = "none"
+    aiSummary: Optional[dict] = Field(
+        default=None, description="Разбор документа AI: summary, coveragePercent, strengths, gaps (или error)"
+    )
+    createdAt: datetime
+
+
+class DeliverableLink(BaseModel):
+    repoUrl: str = Field(max_length=500)
+    note: Optional[str] = Field(default=None, max_length=4000)
+
+
+class DeveloperWork(BaseModel):
+    pilotId: str
+    taskTitle: str
+    industry: str
+    result: str = Field(description="Цель работы — как заказчик проверял результат")
+    status: str
+    confirmedEffect: Optional[str] = None
+    startedAt: datetime
+    closedAt: Optional[datetime] = None
+    deliverables: int = 0
+
+
+class Updates(BaseModel):
+    """Small snapshot for polling: when `signature` changes, the client refreshes its lists."""
+
+    signature: str
+    notificationsUnread: int
+    chatsUnread: int
+    lastNotification: Optional[str] = Field(default=None, description="Текст последнего непрочитанного уведомления")
+
+
+class TranscribeResponse(BaseModel):
+    text: str
