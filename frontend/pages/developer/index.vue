@@ -88,7 +88,16 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
 
         <NuxtLink v-if="key" v-reveal="1" to="/developer/keys" class="card card--blue card--hover tile">
           <p class="eyebrow">Активный ключ · № {{ key.id.slice(-4).toUpperCase() }}</p>
-          <UiIcon name="key" :size="56" class="key-ico" />
+          <svg class="key-ico" viewBox="0 0 140 56" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M26 8a20 20 0 1 0 0 40 20 20 0 1 0 0-40zm0 12a8 8 0 1 1 0 16 8 8 0 1 1 0-16z"
+            />
+            <rect x="42" y="23" width="90" height="10" rx="5" />
+            <rect x="88" y="30" width="7" height="14" rx="2" />
+            <rect x="102" y="30" width="7" height="18" rx="2" />
+            <rect x="116" y="30" width="7" height="12" rx="2" />
+          </svg>
           <p class="caps" style="margin: 0">{{ key.painLabel }}</p>
           <div class="dh__timer">
             <UiCountdown :to="key.expiresAt" compact />
@@ -96,7 +105,16 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
         </NuxtLink>
         <section v-else v-reveal="1" class="card card--blue tile">
           <p class="eyebrow">Ключ</p>
-          <UiIcon name="key" :size="56" class="key-ico" />
+          <svg class="key-ico" viewBox="0 0 140 56" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M26 8a20 20 0 1 0 0 40 20 20 0 1 0 0-40zm0 12a8 8 0 1 1 0 16 8 8 0 1 1 0-16z"
+            />
+            <rect x="42" y="23" width="90" height="10" rx="5" />
+            <rect x="88" y="30" width="7" height="14" rx="2" />
+            <rect x="102" y="30" width="7" height="18" rx="2" />
+            <rect x="116" y="30" width="7" height="12" rx="2" />
+          </svg>
           <p style="margin: 0">Выполните работу, которую примет заказчик, — получите ключ на такие задачи на 14 дней.</p>
         </section>
       </div>
@@ -200,7 +218,9 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
 }
 
 .key-ico {
-  stroke-width: 2.4;
+  width: min(100%, 210px);
+  height: auto;
+  align-self: flex-start;
   animation: float 4s ease-in-out infinite;
 }
 
