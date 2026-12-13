@@ -6,9 +6,27 @@ const props = defineProps<{ items: NavItem[]; home: string }>()
 
 const route = useRoute()
 const auth = useAuthStore()
+const balance = useBalanceStore()
 const notifications = useNotificationsStore()
+const toast = useToast()
 const open = ref(false)
 const menu = ref(false)
+const topup = ref(false)
+const sums = [1000, 3000, 5000]
+
+const balanceLabel = computed(() => `${balance.amount.toLocaleString('ru-RU')} ₽`)
+
+watch(
+  () => auth.user?.id,
+  (id) => {
+    if (id) balance.hydrate(id)
+  },
+  { immediate: true },
+)
+
+watch(menu, (openMenu) => {
+  if (!openMenu) topup.value = false
+})
 
 const notifyPath = computed(() => `${props.home}/notifications`)
 
@@ -28,6 +46,14 @@ watch(
 function logout() {
   auth.logout()
   navigateTo('/')
+}
+
+function add(rub: number) {
+  const id = auth.user?.id
+  if (!id) return
+  balance.add(id, rub)
+  topup.value = false
+  toast.ok(`Баланс пополнен на ${rub.toLocaleString('ru-RU')} ₽`)
 }
 </script>
 
@@ -70,6 +96,16 @@ function logout() {
             <div v-if="menu" class="nav__menu">
               <p class="nav__menu-name">{{ auth.displayName }}</p>
               <p class="nav__menu-mail">{{ auth.email }}</p>
+              <div class="nav__balance">
+                <p class="caps">Баланс</p>
+                <p class="nav__balance-sum">{{ balanceLabel }}</p>
+                <button type="button" class="btn btn--sm btn--block" @click="topup = !topup">Пополнить</button>
+                <div v-if="topup" class="nav__sums">
+                  <button v-for="n in sums" :key="n" type="button" class="nav__sum" @click="add(n)">
+                    {{ n.toLocaleString('ru-RU') }}
+                  </button>
+                </div>
+              </div>
               <NuxtLink :to="`${home}/profile`" class="nav__menu-item"><UiIcon name="user" :size="16" /> Профиль</NuxtLink>
               <button type="button" class="nav__menu-item" @click="logout"><UiIcon name="logout" :size="16" /> Выйти</button>
             </div>
@@ -220,12 +256,58 @@ function logout() {
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  width: 240px;
+  width: 260px;
   padding: 10px;
   border: 1px solid var(--frame);
   border-radius: 18px;
   background: #fff;
   box-shadow: var(--shadow-lg);
+}
+
+.nav__balance {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.nav__balance .caps {
+  margin: 0;
+  color: var(--muted);
+}
+
+.nav__balance-sum {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.nav__sums {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.nav__sum {
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nav__sum:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .nav__menu-name {
