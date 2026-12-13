@@ -6,6 +6,7 @@ const auth = useAuthStore()
 const dev = useDeveloperStore()
 const keys = useKeysStore()
 const pilots = usePilotsStore()
+const chats = useChatsStore()
 const loading = ref(true)
 
 onMounted(async () => {
@@ -48,24 +49,22 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
         <NuxtLink to="/developer/categories" class="dh__tile dh__tile--white" aria-label="Компетенции"><UiIcon name="spark" :size="34" /></NuxtLink>
         <span class="dh__tile dh__tile--blue">AI</span>
         <div class="dh__tile dh__tile--white dh__match">
-          <span class="caps" style="font-size: 9px">AI / Match</span>
+          <span class="caps" style="font-size: 9px">Совпадение</span>
           <span class="num text-accent" style="font-size: 34px">{{ best ? Math.round(best.matchPercent) : 0 }}%</span>
         </div>
       </div>
     </section>
 
-    <TransitionGroup name="list" tag="div" class="stack">
-      <NuxtLink v-for="s in dev.pendingSwaps" :key="s.refId!" :to="`/developer/swaps/${s.refId}`" class="card card--ice row row--between swap">
-        <div class="row">
-          <span class="swap__icon"><UiIcon name="swap" /></span>
-          <div>
-            <p class="caps text-accent" style="margin: 0">Рокировка ждёт вас</p>
-            <p style="margin: 2px 0 0; font-weight: 600">{{ s.text }}</p>
-          </div>
+    <NuxtLink v-if="chats.unread" to="/developer/chats" class="card card--ice row row--between swap">
+      <div class="row">
+        <span class="swap__icon"><UiIcon name="chat" /></span>
+        <div>
+          <p class="caps text-accent" style="margin: 0">Новые сообщения</p>
+          <p style="margin: 2px 0 0; font-weight: 600">{{ chats.unread }} {{ plural(chats.unread, ['непрочитанное', 'непрочитанных', 'непрочитанных']) }} от заказчиков</p>
         </div>
-        <span class="btn btn--sm">Ответить →</span>
-      </NuxtLink>
-    </TransitionGroup>
+      </div>
+      <span class="btn btn--sm">Открыть →</span>
+    </NuxtLink>
 
     <UiSkeleton v-if="loading" :rows="2" :height="220" />
     <template v-else>
@@ -80,7 +79,7 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
             <p class="caps" style="margin: 18px 0">
               {{ best.budget }} &nbsp;&nbsp; {{ best.deadline }} &nbsp;&nbsp; {{ best.access === 'exclusive-you' ? 'ваш ключ' : 'ключ свободен' }}
             </p>
-            <NuxtLink :to="`/developer/orders/${best.id}`" class="btn btn--dark">Изучить проблему →</NuxtLink>
+            <NuxtLink :to="`/developer/orders/${best.id}`" class="btn btn--dark">Открыть заказ →</NuxtLink>
           </div>
         </section>
         <UiEmpty v-else title="Совпадений пока нет" text="Добавьте доказательства опыта — AI начнёт подбирать задачи." icon="search">
@@ -98,7 +97,7 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
         <section v-else v-reveal="1" class="card card--blue tile">
           <p class="eyebrow">Ключ</p>
           <UiIcon name="key" :size="56" class="key-ico" />
-          <p style="margin: 0">Закройте пилот по KPI — получите эксклюзивный ключ на боль на 14 дней.</p>
+          <p style="margin: 0">Выполните работу, которую примет заказчик, — получите ключ на такие задачи на 14 дней.</p>
         </section>
       </div>
 
@@ -113,7 +112,7 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
               </div>
             </div>
             <div class="inset dh__stat" style="justify-content: center; align-items: center">
-              <span class="caps" style="font-size: 14px">{{ pilots.running.length }} {{ plural(pilots.running.length, ['пилот', 'пилота', 'пилотов']) }} в работе</span>
+              <span class="caps" style="font-size: 14px">{{ pilots.running.length }} в работе</span>
             </div>
           </div>
           <ul v-if="digest.length" class="list" style="margin-top: 10px">
@@ -242,7 +241,7 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
 
 @media (max-width: 860px) {
   .dh {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

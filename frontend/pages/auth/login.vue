@@ -58,7 +58,7 @@ function useDemo(addr: string) {
     <div>
       <p class="eyebrow">Вход</p>
       <h1 class="display title-in"><span><span>С возвращением</span></span><span><span class="accent">в «Ключ».</span></span></h1>
-      <p class="lead">Задачи, пилоты и ключи ждут вас в кабинете.</p>
+      <p class="lead">Задачи, переписка и ключи ждут вас в кабинете.</p>
 
       <div class="auth__demo">
         <p class="label" style="margin-bottom: 10px">Демо-аккаунты · пароль demo1234</p>
@@ -154,7 +154,7 @@ function useDemo(addr: string) {
 
 @media (max-width: 860px) {
   .auth {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

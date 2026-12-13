@@ -7,7 +7,9 @@ const route = useRoute()
 const dev = useDeveloperStore()
 const keys = useKeysStore()
 const pilots = usePilotsStore()
+const chats = useChatsStore()
 const toast = useToast()
+const writing = ref(false)
 
 const loading = ref(!dev.ordersLoaded)
 const pitch = ref('')
@@ -49,15 +51,31 @@ onMounted(async () => {
 
 const keyState = computed(() => {
   const a = order.value?.access
-  if (a === 'exclusive-you') return { label: 'Ваш', note: 'Похожие задачи по этой боли видите только вы' }
-  if (a === 'locked-by-other') return { label: 'Занят', note: 'Ключ на эту боль у другого разработчика' }
-  return { label: 'Free', note: 'Ключ свободен' }
+  if (a === 'exclusive-you') return { label: 'Ваш', note: 'Похожие задачи видите только вы — у вас ключ' }
+  if (a === 'locked-by-other') return { label: 'Занят', note: 'Ключ на такие задачи у другого исполнителя' }
+  return { label: 'Свободен', note: 'Задача открыта для всех' }
 })
+
+const chat = computed(() => chats.items.find((c) => c.taskId === order.value?.taskId))
+const budget = computed(() => (order.value?.budgetRub ? `${order.value.budgetRub.toLocaleString('ru-RU')} ₽` : order.value?.budget))
+
+async function write() {
+  if (!order.value) return
+  writing.value = true
+  try {
+    const c = chat.value || (await chats.open({ taskId: order.value.taskId }))
+    navigateTo({ path: '/developer/chats', query: { id: c.id } })
+  } catch (e) {
+    toast.error(e)
+  } finally {
+    writing.value = false
+  }
+}
 
 async function check() {
   if (!order.value) return
   if (pitch.value.trim().length < 30) {
-    toast.error('Опишите подход подробнее: что сделаете, на каких данных, какой эффект')
+    toast.error('Опишите подход подробнее: что сделаете, на каких данных, какой результат')
     return
   }
   checking.value = true
@@ -81,14 +99,22 @@ async function check() {
     <template v-else>
       <div class="grid-side grid-side--narrow">
         <section class="card card--hero">
-          <p class="eyebrow">{{ order.industry }} / {{ order.id.slice(-6).toUpperCase() }}</p>
+          <p class="eyebrow">{{ order.industry || 'Отрасль не указана' }} · заказ {{ order.id.slice(-6).toUpperCase() }}</p>
           <h1 class="display display--md title-in"><span><span>{{ order.title }}</span></span></h1>
-          <p class="caps text-accent" style="margin: 16px 0 0">{{ keyState.note }}</p>
+          <div class="row" style="margin-top: 16px">
+            <span class="caps text-accent">{{ keyState.note }}</span>
+            <span v-if="order.publishedForced" class="pill pill--warn" title="Заказчик опубликовал задачу, хотя AI нашёл пробелы — уточните детали в чате">
+              Без одобрения AI
+            </span>
+          </div>
+          <button v-if="order.access !== 'locked-by-other'" type="button" class="btn" style="margin-top: 18px" :class="{ 'is-loading': writing }" @click="write">
+            <UiIcon name="chat" :size="16" /> {{ chat ? 'Открыть переписку' : 'Написать заказчику' }}
+          </button>
         </section>
         <section class="card tile" :class="order.access === 'locked-by-other' ? 'card--dark' : 'card--blue'">
           <UiIcon :name="order.access === 'locked-by-other' ? 'lock' : 'key'" :size="54" class="od__key" />
           <div>
-            <p class="caps" style="margin: 0 0 6px">Единственный ключ</p>
+            <p class="caps" style="margin: 0 0 6px">Ключ на такие задачи</p>
             <span class="big-num" style="font-size: 48px">{{ keyState.label }}</span>
           </div>
         </section>
@@ -100,10 +126,15 @@ async function check() {
             <p class="eyebrow eyebrow--accent">Проблема</p>
             <span class="card__icon"><UiIcon name="flag" /></span>
           </div>
-          <p class="od__pain">{{ order.pain }}</p>
+          <p class="od__pain">{{ order.pain || 'Заказчик не описал проблему — уточните в чате.' }}</p>
+          <dl class="od__spec">
+            <template v-if="order.constraints"><dt>Ограничения</dt><dd>{{ order.constraints }}</dd></template>
+            <template v-if="order.kpi"><dt>Как примут результат</dt><dd>{{ order.kpi }}</dd></template>
+            <template v-if="order.expectedResult"><dt>Срок и формат</dt><dd>{{ order.expectedResult }}</dd></template>
+          </dl>
           <div class="row" style="gap: 32px; margin-top: 18px">
             <div>
-              <span class="num text-accent od__fig">{{ order.budget }}</span>
+              <span class="num text-accent od__fig">{{ budget }}</span>
               <p class="caps" style="margin: 0">бюджет</p>
             </div>
             <div>
@@ -114,23 +145,23 @@ async function check() {
         </section>
         <section v-reveal="1" class="card card--dark">
           <div class="card__top">
-            <p class="eyebrow">Как попасть в пилот</p>
+            <p class="eyebrow">Как получить заказ</p>
             <UiIcon name="check" />
           </div>
-          <ul class="bullets" style="color: #d7d7da">
-            <li>Заказчик видит вас в подборке</li>
-            <li>Приглашает на рокировку ролей</li>
-            <li>Вы отвечаете как владелец бизнеса</li>
-            <li>Стартует пилот с KPI</li>
-          </ul>
+          <ol class="bullets" style="color: #d7d7da">
+            <li>Напишите заказчику: как решите и что нужно от него</li>
+            <li>Договоритесь о сроке и результате в чате</li>
+            <li>Заказчик начинает работу с вами</li>
+            <li>Результат подтверждён — вы получаете ключ</li>
+          </ol>
         </section>
         <section v-reveal="2" class="card card--ice tile">
           <span class="od__diamond" />
           <div>
-            <p class="eyebrow eyebrow--accent">AI / Оценка</p>
+            <p class="eyebrow eyebrow--accent">Совпадение с вашим опытом</p>
             <span class="big-num text-accent" style="font-size: 54px"><UiCountUp :value="Math.round(order.matchPercent)" />%</span>
             <p style="margin: 8px 0 0">
-              {{ order.matchPercent >= 60 ? 'Задача подходит вам по подтверждённому опыту.' : 'Частичное совпадение — усилите профиль кейсами.' }}
+              {{ order.matchPercent >= 60 ? 'Задача подходит вам по подтверждённому опыту.' : 'Частичное совпадение — добавьте похожие проекты в профиль.' }}
             </p>
           </div>
         </section>
@@ -139,7 +170,7 @@ async function check() {
       <section v-if="order.access !== 'locked-by-other'" v-reveal class="card card--grey">
         <div class="row row--between">
           <div>
-            <p class="eyebrow">AI / Подготовка к рокировке</p>
+            <p class="eyebrow">AI / Подготовка к разговору</p>
             <h3 class="h3">Что уточнить у заказчика</h3>
           </div>
           <button type="button" class="btn btn--dark btn--sm" :class="{ 'is-loading': asking }" @click="ask">Сгенерировать вопросы</button>
@@ -153,7 +184,7 @@ async function check() {
 
       <section v-if="order.access !== 'locked-by-other'" v-reveal class="card">
         <p class="eyebrow">Проверьте свой подход с AI</p>
-        <h3 class="h2">Покроет ли ваше решение KPI заказчика?</h3>
+        <h3 class="h2">Закроет ли ваше решение задачу заказчика?</h3>
         <div class="field">
           <textarea v-model="pitch" placeholder="Как решите: подход, данные, ожидаемые цифры…" />
         </div>
@@ -170,13 +201,13 @@ async function check() {
             </div>
             <div class="card card--blue tile" style="padding: 18px">
               <span class="big-num" style="font-size: 52px"><UiCountUp :value="Math.round(result.coveragePercent)" />%</span>
-              <span class="caps">покрытие KPI</span>
+              <span class="caps">покрытие задачи</span>
             </div>
           </div>
         </Transition>
         <button type="button" class="cta-bar" :class="{ 'is-loading': checking }" @click="check">
           <span>Проверить подход</span>
-          <span class="cta-bar__mid">AI сверит с болью и KPI</span>
+          <span class="cta-bar__mid">AI сверит с проблемой и результатом</span>
           <UiIcon name="arrow" :size="22" class="cta-bar__arrow" />
         </button>
       </section>
@@ -203,6 +234,26 @@ async function check() {
   font-weight: 500;
 }
 
+.od__spec {
+  display: grid;
+  gap: 2px;
+  margin: 18px 0 0;
+}
+
+.od__spec dt {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.od__spec dd {
+  margin: 0;
+  line-height: 1.45;
+}
+
 .od__key {
   stroke-width: 2.4;
   animation: float 4s ease-in-out infinite;
@@ -219,7 +270,7 @@ async function check() {
 
 @media (max-width: 960px) {
   .od {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

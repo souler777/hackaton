@@ -5,13 +5,15 @@ definePageMeta({ layout: 'auth' })
 useHead({ title: 'Выбор роли — Ключ' })
 
 const auth = useAuthStore()
+const toast = useToast()
+const busy = ref(false)
 /** the server locks the role once it is saved */
 const locked = computed(() => Boolean(auth.role))
 const selected = ref<UserRole | null>(auth.role || auth.pendingRole)
 
 const options = [
-  { role: 'entrepreneur' as const, n: '01', icon: 'doc', title: 'Предприниматель', text: 'Ищу решение для бизнеса.' },
-  { role: 'developer' as const, n: '02', icon: 'grid', title: 'Разработчик', text: 'Решаю задачи бизнеса.' },
+  { role: 'entrepreneur' as const, n: '01', icon: 'doc', title: 'Заказчик', text: 'Компания с задачей, которую нужно решить.' },
+  { role: 'developer' as const, n: '02', icon: 'grid', title: 'Исполнитель', text: 'Компания-разработчик, которая решает задачи бизнеса.' },
 ]
 
 function pick(role: UserRole) {
@@ -20,10 +22,18 @@ function pick(role: UserRole) {
   auth.pendingRole = role
 }
 
-function next() {
+/** only legal entities work on the platform: the role is saved with the «company» format, next is verification */
+async function next() {
   if (!selected.value) return
-  auth.pendingRole = selected.value
-  navigateTo('/onboarding/format')
+  busy.value = true
+  try {
+    if (!auth.role || auth.workFormat !== 'company') await auth.saveOnboarding({ role: selected.value, workFormat: 'company' })
+    navigateTo(auth.companyVerified ? auth.nextOnboardingStep : '/onboarding/gosuslugi')
+  } catch (e) {
+    toast.error(e)
+  } finally {
+    busy.value = false
+  }
 }
 </script>
 
@@ -56,9 +66,10 @@ function next() {
     <p v-if="locked" class="form-note" style="margin-top: 16px">
       Роль уже закреплена за аккаунтом. Для другой роли нужен отдельный аккаунт.
     </p>
+    <p v-else class="small muted" style="margin: 16px 0 0">На платформе работают только юридические лица — на следующем шаге подтвердим компанию.</p>
 
     <div class="row row--end" style="margin-top: 24px">
-      <button class="btn" type="button" :disabled="!selected" @click="next">
+      <button class="btn" :class="{ 'is-loading': busy }" type="button" :disabled="!selected" @click="next">
         Продолжить <UiIcon name="arrow" :size="16" class="arrow" />
       </button>
     </div>

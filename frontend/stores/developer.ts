@@ -36,7 +36,6 @@ export const useDeveloperStore = defineStore('developer', {
     avgScore: (s) =>
       s.categories.length ? Math.round(s.categories.reduce((a, c) => a + c.score, 0) / s.categories.length) : 0,
     lastReview: (s) => s.reviews[0] || null,
-    pendingSwaps: (s) => s.digest.filter((d) => d.type === 'role_swap_pending' && d.refId),
   },
   actions: {
     async fetchMe() {

@@ -5,7 +5,7 @@ import type { MatchItem } from '~/types/models'
 const props = defineProps<{ match: MatchItem; taskId: string; index: number }>()
 
 const names = useDevNames()
-const tasks = useTasksStore()
+const chats = useChatsStore()
 const toast = useToast()
 const busy = ref(false)
 
@@ -16,11 +16,13 @@ const name = computed(() => names.name(props.match.developerId))
 const keys = computed(() => profile.value?.activeKeyIds.length ?? 0)
 const proofs = computed(() => profile.value?.proofIds.length ?? 0)
 
-async function invite() {
+const existing = computed(() => chats.items.find((c) => c.taskId === props.taskId && c.developer.id === props.match.developerId))
+
+async function write() {
   busy.value = true
   try {
-    const swap = await tasks.startRoleSwap(props.taskId, props.match.developerId)
-    navigateTo(`/entrepreneur/swaps/${swap.id}`)
+    const chat = existing.value || (await chats.open({ taskId: props.taskId, developerId: props.match.developerId }))
+    navigateTo({ path: '/entrepreneur/chats', query: { id: chat.id } })
   } catch (e) {
     toast.error(e)
   } finally {
@@ -42,10 +44,14 @@ async function invite() {
       <strong>{{ proofs }} {{ plural(proofs, ['доказательство', 'доказательства', 'доказательств']) }}</strong>
       <p class="small" style="margin: 0">{{ keys ? `${keys} ${plural(keys, ['активный ключ', 'активных ключа', 'активных ключей'])}` : 'ключ свободен' }}</p>
     </div>
-    <span class="mr__pct num"><UiCountUp :value="Math.round(match.matchPercent)" />% <small>match</small></span>
+    <span class="mr__pct num" :title="`Совпадение с задачей: ${Math.round(match.matchPercent)}%`">
+      <UiCountUp :value="Math.round(match.matchPercent)" />% <small>совпадение</small>
+    </span>
     <div class="mr__act">
-      <NuxtLink :to="`/developers/${match.developerId}?taskId=${taskId}`" class="btn btn--dark btn--sm">Профиль →</NuxtLink>
-      <button type="button" class="btn btn--sm" :class="{ 'is-loading': busy }" @click="invite">Рокировка</button>
+      <NuxtLink :to="`/developers/${match.developerId}?taskId=${taskId}`" class="btn btn--grey btn--sm">Профиль</NuxtLink>
+      <button type="button" class="btn btn--sm" :class="{ 'is-loading': busy }" @click="write">
+        <UiIcon name="chat" :size="14" /> {{ existing ? 'Открыть чат' : 'Написать' }}
+      </button>
     </div>
     <p class="mr__why small muted">{{ match.rationale }}</p>
   </article>
@@ -92,8 +98,9 @@ async function invite() {
 }
 
 .mr__pct small {
+  display: block;
   font-family: var(--font);
-  font-size: 13px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;

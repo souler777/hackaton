@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
-import type { AiTaskReview, MatchItem, RoleSwap, Task, TaskRewriteSuggestion, TaskWrite } from '~/types/models'
+import type { AiTaskReview, MatchItem, Task, TaskRewriteSuggestion, TaskWrite } from '~/types/models'
 
-/** Entrepreneur tasks (ТЗ): CRUD, AI review, publish, matching, role swaps. */
+/** Entrepreneur tasks (ТЗ): CRUD, AI review, publish, matching. */
 export const useTasksStore = defineStore('tasks', {
   state: () => ({
     items: [] as Task[],
@@ -67,12 +67,12 @@ export const useTasksStore = defineStore('tasks', {
       this.matches[id] = list
       return list
     },
-    rewrite(taskId: string) {
-      return api<{ suggestions: TaskRewriteSuggestion[] }>('/ai/task-rewrite', { method: 'POST', body: { taskId } })
-    },
-    /** Idempotent: returns the open swap for this pair if there is one. */
-    startRoleSwap(taskId: string, developerId: string) {
-      return api<RoleSwap>('/role-swaps', { method: 'POST', body: { taskId, developerId } })
+    /** AI suggestions; `fields` limits them to the fields of the current constructor step */
+    rewrite(taskId: string, fields?: string[]) {
+      return api<{ suggestions: TaskRewriteSuggestion[] }>('/ai/task-rewrite', {
+        method: 'POST',
+        body: { taskId, fields: fields?.length ? fields : null },
+      })
     },
   },
 })

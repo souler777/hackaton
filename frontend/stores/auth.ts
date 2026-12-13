@@ -1,5 +1,5 @@
 import { defineStore, getActivePinia } from 'pinia'
-import type { AuthResponse, MagicLinkSent, User, UserRole, WorkFormat } from '~/types/models'
+import type { AuthResponse, MagicLinkSent, ProfilePatch, User, UserRole, WorkFormat } from '~/types/models'
 
 const STORAGE_KEY = 'splav-auth'
 
@@ -40,6 +40,7 @@ export const useAuthStore = defineStore('auth', {
     initials(): string {
       return initialsOf(this.displayName || 'К')
     },
+    /** only legal entities work on the platform; older «solo» accounts keep access */
     onboardingDone: (s) => {
       const u = s.user
       return Boolean(u?.role && u.workFormat && (u.workFormat === 'solo' || u.companyVerified))
@@ -52,8 +53,7 @@ export const useAuthStore = defineStore('auth', {
     nextOnboardingStep: (s) => {
       const u = s.user
       if (!u?.role) return '/onboarding/role'
-      if (!u.workFormat) return '/onboarding/format'
-      if (u.workFormat === 'company' && !u.companyVerified) return '/onboarding/gosuslugi'
+      if (!u.workFormat || (u.workFormat === 'company' && !u.companyVerified)) return '/onboarding/gosuslugi'
       return '/onboarding/done'
     },
   },
@@ -129,6 +129,11 @@ export const useAuthStore = defineStore('auth', {
       this.persist()
       return this.user
     },
+    async saveProfile(patch: ProfilePatch) {
+      this.user = await api<User>('/auth/me', { method: 'PATCH', body: patch })
+      this.persist()
+      return this.user
+    },
     logout() {
       this.accessToken = ''
       this.refreshToken = ''
@@ -137,7 +142,7 @@ export const useAuthStore = defineStore('auth', {
       if (import.meta.client) localStorage.removeItem(STORAGE_KEY)
       // drop cached data of the previous account
       const stores = (getActivePinia() as any)?._s as Map<string, { $reset?: () => void }> | undefined
-      for (const id of ['tasks', 'developer', 'keys', 'pilots', 'notifications']) stores?.get(id)?.$reset?.()
+      for (const id of ['tasks', 'developer', 'keys', 'pilots', 'notifications', 'chats']) stores?.get(id)?.$reset?.()
     },
   },
 })

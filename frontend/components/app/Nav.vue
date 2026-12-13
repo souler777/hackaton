@@ -78,6 +78,7 @@ function logout() {
 
         <button type="button" class="nav__burger" :aria-expanded="open" aria-label="Меню" @click="open = !open">
           <UiIcon :name="open ? 'close' : 'grid'" :size="18" />
+          <span v-if="!open && items.some((i) => i.badge)" class="nav__burger-dot" />
         </button>
       </div>
     </div>
@@ -142,7 +143,21 @@ function logout() {
 }
 
 .nav__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
   font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
+.nav__link.is-active .nav__count {
+  background: #fff;
+  color: var(--accent);
 }
 
 .nav__right {
@@ -245,7 +260,19 @@ function logout() {
   background: var(--surface-2);
 }
 
+.nav__burger-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--dark);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .nav__burger {
+  position: relative;
   display: none;
   width: 40px;
   height: 40px;
@@ -274,7 +301,7 @@ function logout() {
   }
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .nav__burger {
     display: grid;
   }

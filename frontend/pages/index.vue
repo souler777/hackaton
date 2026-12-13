@@ -13,21 +13,21 @@ const anchors = [
   { href: '#process', label: 'Как это работает' },
 ]
 
-const ticker = ['AI-анализ ТЗ', 'Проверенные компетенции', 'Пилоты с KPI', 'One key per pain™']
+const ticker = ['AI-проверка задачи', 'Проверенные навыки', 'Оплата за результат', 'Один ключ на одну задачу']
 
 const modules = [
   { n: '01', icon: 'spark', label: 'AI-анализ' },
   { n: '02', icon: 'doc', label: 'Техзадание' },
   { n: '03', icon: 'search', label: 'Подбор' },
-  { n: '04', icon: 'bolt', label: 'Пилот' },
+  { n: '04', icon: 'chat', label: 'Чат' },
   { n: '05', icon: 'key', label: 'Ключ' },
 ]
 
 const process = [
-  { n: '01', icon: 'spark', title: 'Сформулируйте', text: 'AI превращает описание проблемы в ТЗ с измеримым KPI.' },
+  { n: '01', icon: 'spark', title: 'Сформулируйте', text: 'AI превращает описание проблемы в задачу с результатом в цифрах.' },
   { n: '02', icon: 'search', title: 'Найдите совпадение', text: 'Подбор разработчиков с проверенным опытом по похожей боли.' },
-  { n: '03', icon: 'bolt', title: 'Запустите пилот', text: 'Рокировка ролей, план, сроки и KPI до начала работ.' },
-  { n: '04', icon: 'check', title: 'Подтвердите эффект', text: 'За успешный пилот разработчик получает ключ на эту боль.' },
+  { n: '03', icon: 'chat', title: 'Договоритесь в чате', text: 'Обсудите детали с исполнителем, срок и цену — и начните работу.' },
+  { n: '04', icon: 'check', title: 'Подтвердите эффект', text: 'Когда результат принят, исполнитель получает ключ на такие задачи.' },
 ]
 
 // demo countdown on the key banner: 14 days from the moment the page opened
@@ -55,9 +55,9 @@ function forDevelopers() {
         <nav class="land__links">
           <a v-for="a in anchors" :key="a.href" :href="a.href"><UiIcon name="plus" :size="14" /> {{ a.label }}</a>
         </nav>
-        <div class="row" style="gap: 6px">
+        <div class="land__cta">
           <NuxtLink v-if="!auth.isAuthenticated" to="/auth/login" class="land__login">Вход</NuxtLink>
-          <NuxtLink :to="cabinet" class="btn">{{ ctaLabel }} <UiIcon name="arrow" :size="16" class="arrow" /></NuxtLink>
+          <NuxtLink :to="cabinet" class="btn land__reg">{{ ctaLabel }} <UiIcon name="arrow" :size="16" class="arrow" /></NuxtLink>
         </div>
       </div>
     </header>
@@ -75,7 +75,7 @@ function forDevelopers() {
             <span><span class="accent">Есть решение.</span></span>
           </h1>
           <p class="lead land__hero-lead">
-            Платформа соединяет предпринимателей с проверенными разработчиками — от точного ТЗ до пилота с измеримым KPI.
+            Платформа соединяет компании с проверенными разработчиками — от точной задачи до результата, который можно проверить.
           </p>
         </div>
 
@@ -92,7 +92,7 @@ function forDevelopers() {
 
           <div class="land__match" aria-hidden="true">
             <span class="land__diamond" />
-            <small>AI<br />match</small>
+            <small>AI<br />подбор</small>
           </div>
 
           <button type="button" class="card card--blue card--hover land__path" @click="forDevelopers">
@@ -125,7 +125,7 @@ function forDevelopers() {
           <h2 v-reveal class="display display--md">Не биржа.<br />Экосистема<br />результатов.</h2>
           <div v-reveal="2">
             <p class="land__text">
-              AI помогает составить ТЗ, сверить бюджет и сроки, подобрать проверенных специалистов и провести пилот с KPI.
+              AI помогает описать задачу, сверить бюджет и сроки, подобрать проверенных исполнителей и проверить результат.
             </p>
             <div class="grid-2" style="margin-top: 28px">
               <div>
@@ -149,7 +149,7 @@ function forDevelopers() {
             <ol class="land__steps">
               <li><b>01</b> Составьте ТЗ с AI</li>
               <li><b>02</b> Найдите проверенного исполнителя</li>
-              <li><b>03</b> Измерьте эффект пилотом</li>
+              <li><b>03</b> Примите результат по цифрам</li>
             </ol>
             <div class="land__art land__art--dark">
               <UiIcon name="doc" :size="34" />
@@ -204,7 +204,7 @@ function forDevelopers() {
         <div>
           <h2 class="display display--md">Один ключ<br />на одну боль.</h2>
           <p class="lead" style="color: rgba(255, 255, 255, 0.85)">
-            За успешный пилот разработчик получает эксклюзивный ключ: 14 дней похожие задачи направляются ему. Ключ нельзя купить
+            За принятый результат исполнитель получает ключ: 14 дней похожие задачи направляются ему. Ключ нельзя купить
             или передать — только заработать.
           </p>
         </div>
@@ -243,7 +243,7 @@ function forDevelopers() {
         <UiLogo />
         <p>AI-платформа измеримых<br />бизнес-результатов</p>
         <a href="#" class="caps">Наверх ↑</a>
-        <span class="caps">© {{ new Date().getFullYear() }} / Москва</span>
+        <span class="caps">© {{ new Date().getFullYear() }} / Краснодар</span>
       </div>
     </footer>
   </div>
@@ -300,8 +300,16 @@ function forDevelopers() {
   border-radius: 4px;
 }
 
+.land__cta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
 .land__login {
   padding: 0 16px;
+  white-space: nowrap;
   color: #d6d6d8;
   font-size: 13px;
   font-weight: 700;
@@ -697,23 +705,51 @@ function forDevelopers() {
     display: none;
   }
   .land__key {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .land__keytile {
     height: 160px;
     width: 200px;
   }
   .land__modules {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .land__nav {
+    padding: 5px;
+  }
+  .land__nav :deep(.logo--pill) {
+    height: 40px;
+    padding: 0 14px 0 10px;
+  }
+  .land__login {
+    padding: 0 8px;
+  }
+  .land__reg {
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+  }
+  .land__reg .arrow {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .land__nav :deep(.logo__word) {
+    display: none;
   }
 }
 
 @media (max-width: 760px) {
   .land__hero-head {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .land__paths {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .land__match {
     width: auto;
@@ -721,7 +757,7 @@ function forDevelopers() {
     flex-direction: row;
   }
   .land__who-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .land__art {
     display: none;

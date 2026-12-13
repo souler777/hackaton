@@ -19,12 +19,12 @@ type Meta = { tag: string; icon: string; action?: string; to?: string }
 function meta(n: AppNotification): Meta {
   const t = n.type
   const ent = props.role === 'entrepreneur'
-  if (t.startsWith('pilot')) return { tag: 'Пилот / статус', icon: 'pulse', action: 'Смотреть пилот', to: `${home.value}/pilots` }
-  if (t.startsWith('role_swap'))
-    return { tag: 'Рокировка', icon: 'swap', action: ent ? 'К подборке' : 'Ответить', to: ent ? '/entrepreneur/developers' : '/developer' }
+  if (t.startsWith('chat')) return { tag: 'Сообщение', icon: 'chat', action: 'Открыть переписку', to: `${home.value}/chats` }
+  if (t.startsWith('pilot')) return { tag: 'Работа / статус', icon: 'pulse', action: 'Ход работы', to: `${home.value}/pilots` }
+  if (t.startsWith('role_swap')) return { tag: 'Переписка', icon: 'chat', action: 'К сообщениям', to: `${home.value}/chats` }
   if (t.startsWith('key')) return { tag: 'Ключ', icon: 'key', action: ent ? undefined : 'Мои ключи', to: ent ? undefined : '/developer/keys' }
   if (t === 'order_match') return { tag: 'Заказ / совпадение', icon: 'search', action: 'Смотреть заказы', to: '/developer/orders' }
-  if (t.startsWith('task')) return { tag: 'Задача / таймер', icon: 'clock', action: 'Мои задачи', to: '/entrepreneur/tasks' }
+  if (t.startsWith('task') || t.startsWith('silence')) return { tag: 'Задача / срок', icon: 'clock', action: 'Мои задачи', to: '/entrepreneur/tasks' }
   return { tag: 'Событие', icon: 'bell' }
 }
 
@@ -52,7 +52,7 @@ async function readAll() {
         eyebrow-accent
         title="Уведомления"
         size="md"
-        :sub="role === 'entrepreneur' ? 'Обновления по задачам, разработчикам и пилотам.' : 'Совпадения, рокировки, пилоты и ключи.'"
+        :sub="role === 'entrepreneur' ? 'Обновления по задачам, сообщениям и работам.' : 'Совпадения, сообщения, работы и ключи.'"
       />
       <section class="card card--dark tile">
         <p class="eyebrow" style="color: #8fb0ff">✦ Входящие</p>
@@ -85,7 +85,7 @@ async function readAll() {
         </li>
       </TransitionGroup>
       <div v-else style="padding: 18px">
-        <UiEmpty title="Тишина" text="Здесь появятся совпадения, вердикты рокировок и статусы пилотов." icon="bell" />
+        <UiEmpty title="Тишина" text="Здесь появятся новые сообщения, совпадения и статусы работ." icon="bell" />
       </div>
     </section>
   </div>

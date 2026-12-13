@@ -49,17 +49,18 @@ function tone(status: TaskStatus) {
       >
         <div class="card__top">
           <span class="pill" :class="tone(t.status)">{{ TASK_STATUS[t.status] }}</span>
-          <span v-if="t.unrealistic" class="pill pill--warn">AI: риск</span>
+          <span v-if="t.publishedForced" class="pill pill--warn">Без одобрения AI</span>
+          <span v-else-if="t.unrealistic" class="pill pill--warn">Нужно дописать</span>
         </div>
         <h3 class="h3">{{ t.title || 'Без названия' }}</h3>
-        <p class="muted small task__pain">{{ t.pain || 'Боль не описана' }}</p>
+        <p class="muted small task__pain">{{ t.pain || 'Проблема не описана' }}</p>
         <div class="card__foot">
           <span class="caps muted">{{ t.industry || '—' }}</span>
           <span class="caps">{{ t.status === 'draft' ? 'Продолжить →' : 'Открыть →' }}</span>
         </div>
       </NuxtLink>
     </TransitionGroup>
-    <UiEmpty v-else title="Здесь пусто" text="Создайте задачу — AI поможет описать боль и KPI." icon="doc">
+    <UiEmpty v-else title="Здесь пусто" text="Создайте задачу — AI поможет описать проблему и результат." icon="doc">
       <NuxtLink to="/entrepreneur/tasks/new" class="btn">Новая задача</NuxtLink>
     </UiEmpty>
   </div>

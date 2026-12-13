@@ -43,7 +43,7 @@ async function revoke(id: string) {
 
 <template>
   <div class="page">
-    <UiHero eyebrow="One key per pain™" :title="'Ваши ключи.'" sub="Ключ за результат: один владелец на боль. Нельзя купить или передать — только заработать пилотом." icon="key" />
+    <UiHero eyebrow="Ключи" :title="'Ваши ключи.'" sub="Ключ даётся за принятый результат: похожие задачи 14 дней видите только вы. Купить или передать нельзя." icon="key" />
 
     <UiSkeleton v-if="loading" :rows="2" :height="200" />
     <template v-else>
@@ -73,7 +73,7 @@ async function revoke(id: string) {
           </button>
         </div>
       </section>
-      <UiEmpty v-else title="Ключей нет" text="Закройте пилот по KPI — заказчик подтвердит результат, и вы получите ключ на эту боль на 14 дней." icon="key">
+      <UiEmpty v-else title="Ключей нет" text="Выполните работу — когда заказчик примет результат, вы получите ключ на такие задачи на 14 дней." icon="key">
         <NuxtLink to="/developer/orders" class="btn">К заказам</NuxtLink>
       </UiEmpty>
 
@@ -173,7 +173,7 @@ async function revoke(id: string) {
 
 @media (max-width: 960px) {
   .kb {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .kb__tile {
     height: 150px;

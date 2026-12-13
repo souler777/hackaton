@@ -25,13 +25,13 @@ async function upload(file?: File | null) {
 
 <template>
   <div class="page">
-    <UiHero eyebrow="Конструктор ТЗ / AI" :title="'Как создадим\nзадачу?'" sub="Соберите ТЗ по шагам с подсказками AI или загрузите готовый документ — AI разберёт его по полям." icon="spark" />
+    <UiHero eyebrow="Новая задача" :title="'Как создадим\nзадачу?'" sub="Соберите ТЗ по шагам с подсказками AI или загрузите готовый документ — AI разберёт его по полям." icon="spark" />
 
     <div class="grid-2 stagger">
       <NuxtLink to="/entrepreneur/tasks/compose" class="choice is-active">
         <span class="choice__top">01 <UiIcon name="spark" :size="28" /></span>
         <h3>Собрать на сайте</h3>
-        <p>Проблема → боли → ограничения → KPI → условия. AI подсказывает на каждом шаге.</p>
+        <p>Три шага: проблема → ограничения → результат и цена. AI подсказывает на каждом шаге.</p>
         <span class="choice__cta">Начать →</span>
       </NuxtLink>
       <button

@@ -151,6 +151,14 @@ select {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+/* grid items may shrink below their content (long words, nowrap buttons) instead of widening the page */
+.grid-2 > *,
+.grid-3 > *,
+.grid-4 > *,
+.grid-side > * {
+  min-width: 0;
+}
+
 /* main column + side tile, as in most cabinet screens */
 .grid-side {
   display: grid;
@@ -178,7 +186,7 @@ select {
   .grid-4,
   .grid-side,
   .grid-side--narrow {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -588,6 +596,7 @@ a.card--dark {
 
 .card__top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
@@ -1313,5 +1322,34 @@ textarea.input {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- cabinet: work screens read calmer than the landing ---------- */
+
+.shell .display {
+  font-size: clamp(30px, 4.2vw, 54px);
+  overflow-wrap: anywhere;
+}
+
+.shell .display--md {
+  font-size: clamp(26px, 3.2vw, 42px);
+}
+
+.shell .card--hero {
+  padding-top: clamp(20px, 2.6vw, 32px);
+  padding-bottom: clamp(20px, 2.6vw, 32px);
+}
+
+@media (max-width: 760px) {
+  .shell .big-num {
+    font-size: clamp(40px, 13vw, 64px);
+  }
+  .card {
+    border-radius: 22px;
+  }
+  .btn {
+    white-space: normal;
+    text-align: center;
   }
 }

@@ -4,19 +4,18 @@ const auth = useAuthStore()
 
 const isDev = computed(() => (auth.pendingRole || auth.role) === 'developer')
 
-/** developer onboarding has two extra steps: proofs upload and AI code review */
+/** role → company verification → (developer: projects) → done */
 const steps = computed(() => {
-  const company = auth.workFormat === 'company' || route.path === '/onboarding/gosuslugi'
-  const list = ['/onboarding/role', '/onboarding/format']
-  if (!isDev.value || company) list.push('/onboarding/gosuslugi')
-  if (isDev.value) list.push('/onboarding/skills', '/onboarding/review')
+  const list = ['/onboarding/role', '/onboarding/gosuslugi']
+  if (isDev.value) list.push('/onboarding/skills')
   list.push('/onboarding/done')
   return list
 })
 
 const isAuthPage = computed(() => route.path.startsWith('/auth'))
 const step = computed(() => {
-  const i = steps.value.indexOf(route.path)
+  const path = route.path === '/onboarding/review' ? '/onboarding/skills' : route.path
+  const i = steps.value.indexOf(path)
   return i >= 0 ? i + 1 : 1
 })
 const total = computed(() => steps.value.length)
@@ -45,7 +44,7 @@ const progress = computed(() => (isAuthPage.value ? 8 : (step.value / total.valu
       <slot />
     </main>
 
-    <p class="ob__sys">SYSTEM / RU—01 &nbsp;&nbsp; BUILD 24.05</p>
+
   </div>
 </template>
 

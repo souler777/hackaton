@@ -7,6 +7,13 @@ const auth = useAuthStore()
 const toast = useToast()
 const stage = ref<'idle' | 'connecting' | 'ready'>(auth.companyVerified ? 'ready' : 'idle')
 const busy = ref(false)
+const company = ref(auth.user?.companyName || '')
+const inn = ref('')
+const innOk = computed(() => /^\d{10}$|^\d{12}$/.test(inn.value.trim()))
+
+onMounted(() => {
+  if (!auth.role) navigateTo('/onboarding/role', { replace: true })
+})
 
 function connect() {
   stage.value = 'connecting'
@@ -15,6 +22,10 @@ function connect() {
 
 async function next() {
   if (!auth.role) return navigateTo('/onboarding/role')
+  if (company.value.trim().length < 2) {
+    toast.error('Укажите название компании')
+    return
+  }
   if (stage.value !== 'ready') {
     connect()
     return
@@ -22,6 +33,7 @@ async function next() {
   busy.value = true
   try {
     await auth.saveOnboarding({ role: auth.role, workFormat: 'company', companyVerified: true })
+    await auth.saveProfile({ companyName: company.value.trim() })
     navigateTo(auth.role === 'developer' ? '/onboarding/skills' : '/onboarding/done')
   } catch (e) {
     toast.error(e)
@@ -37,7 +49,18 @@ async function next() {
       <div>
         <p class="eyebrow">Верификация компании</p>
         <h1 class="display title-in"><span><span>Подтвердите</span></span><span><span>бизнес</span></span></h1>
-        <p class="lead">Безопасно получим реквизиты через Госуслуги за пару минут.</p>
+        <p class="lead">На платформе работают только юридические лица. Реквизиты получим через Госуслуги.</p>
+        <div class="grid-2" style="margin-top: 22px; gap: 10px">
+          <div class="field" style="margin: 0">
+            <label for="company">Название компании</label>
+            <input id="company" v-model="company" maxlength="300" placeholder="ООО «Ромашка»" autocomplete="organization" />
+          </div>
+          <div class="field" style="margin: 0">
+            <label for="inn">ИНН</label>
+            <input id="inn" v-model="inn" inputmode="numeric" maxlength="12" placeholder="10 или 12 цифр" />
+            <p v-if="inn && !innOk" class="small" style="margin: 4px 0 0; color: var(--warn)">ИНН — 10 цифр у юрлица, 12 у ИП</p>
+          </div>
+        </div>
       </div>
 
       <div class="gs__card" :class="{ 'is-ready': stage === 'ready' }">
@@ -47,7 +70,7 @@ async function next() {
         </div>
         <span class="pill gs__secure">Безопасное соединение</span>
         <h2 class="gs__title">Госуслуги</h2>
-        <p class="gs__org">ООО «Северная линия»<br />ИНН ••••••••5291</p>
+        <p class="gs__org">{{ company || 'Ваша компания' }}<br />ИНН {{ inn ? `••••••${inn.slice(-4)}` : '—' }}</p>
         <Transition name="fade" mode="out-in">
           <p v-if="stage === 'ready'" key="ok" class="gs__status"><UiIcon name="check" :size="18" /> Данные готовы к проверке</p>
           <p v-else-if="stage === 'connecting'" key="wait" class="gs__status"><span class="gs__spin" /> Подключаемся…</p>
@@ -72,7 +95,7 @@ async function next() {
       </div>
       <div class="card">
         <div class="card__top">
-          <p class="eyebrow">02 / Security</p>
+          <p class="eyebrow">02 / Безопасность</p>
           <span class="card__icon"><UiIcon name="shield" /></span>
         </div>
         <h3 class="h3">Защита данных</h3>
@@ -84,7 +107,7 @@ async function next() {
     </div>
 
     <div class="row row--end" style="margin-top: 24px">
-      <NuxtLink to="/onboarding/format" class="btn btn--grey">← Назад</NuxtLink>
+      <NuxtLink to="/onboarding/role" class="btn btn--grey">← Назад</NuxtLink>
       <button class="btn" :class="{ 'is-loading': busy || stage === 'connecting' }" type="button" @click="next">
         Продолжить <UiIcon name="arrow" :size="16" class="arrow" />
       </button>
@@ -167,7 +190,7 @@ async function next() {
 
 @media (max-width: 860px) {
   .gs {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>
