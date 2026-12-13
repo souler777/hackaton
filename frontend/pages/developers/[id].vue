@@ -102,8 +102,11 @@ async function invite() {
           </section>
 
           <section v-reveal="1" class="card card--blue tile">
-            <p class="eyebrow">{{ key ? `Активный ключ · № K-${key.id.slice(-4).toUpperCase()}` : 'Ключ' }}</p>
-            <UiIcon name="key" :size="58" style="stroke-width: 2.4" />
+            <p class="eyebrow">{{ key ? 'Активный ключ' : 'Ключ' }}</p>
+            <div class="pp__key">
+              <UiIcon name="key" :size="76" />
+              <span class="caps">{{ key ? `K—${key.id.slice(-4).toUpperCase()}` : 'Свободен' }}</span>
+            </div>
             <template v-if="key">
               <p class="caps" style="margin: 0">{{ key.painLabel }}</p>
               <UiCountdown :to="key.expiresAt" compact />
@@ -163,6 +166,28 @@ async function invite() {
   font-weight: 600;
   letter-spacing: -0.06em;
   line-height: 1;
+}
+
+.pp__key {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-self: start;
+  width: 168px;
+  height: 168px;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--dark);
+  color: var(--accent);
+}
+
+.pp__key :deep(svg) {
+  stroke-width: 2.6;
+  animation: float 4s ease-in-out infinite;
+}
+
+.pp__key .caps {
+  color: #fff;
 }
 
 @media (max-width: 900px) {
