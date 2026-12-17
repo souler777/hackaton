@@ -43,9 +43,9 @@ const keyPx = computed(() => {
   return Number.isFinite(n) ? n : 20
 })
 const keyGlow = computed(() => {
-  const blur = Math.min(8, Math.max(1, Math.round(keyPx.value * 0.05)))
-  const wide = Math.min(18, Math.max(3, Math.round(keyPx.value * 0.14)))
-  return `drop-shadow(0 0 ${blur}px rgba(196, 232, 255, 0.9)) drop-shadow(0 0 ${wide}px rgba(90, 168, 255, 0.55))`
+  const blur = Math.min(4, Math.max(1, Math.round(keyPx.value * 0.03)))
+  const wide = Math.min(10, Math.max(2, Math.round(keyPx.value * 0.08)))
+  return `drop-shadow(0 0 ${blur}px rgba(150, 210, 255, 0.5)) drop-shadow(0 0 ${wide}px rgba(120, 196, 255, 0.28))`
 })
 </script>
 

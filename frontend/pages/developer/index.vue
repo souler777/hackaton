@@ -226,8 +226,8 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
   align-self: center;
   animation: float 4s ease-in-out infinite;
   filter:
-    drop-shadow(0 0 6px rgba(196, 232, 255, 0.9))
-    drop-shadow(0 0 16px rgba(90, 168, 255, 0.55));
+    drop-shadow(0 0 4px rgba(150, 210, 255, 0.5))
+    drop-shadow(0 0 10px rgba(120, 196, 255, 0.28));
 }
 
 .dh__timer {
