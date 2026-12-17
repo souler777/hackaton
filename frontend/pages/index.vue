@@ -20,7 +20,7 @@ const modules = [
   { n: '02', icon: 'doc', label: 'Техзадание' },
   { n: '03', icon: 'search', label: 'Matching' },
   { n: '04', icon: 'chat', label: 'Пилот' },
-  { n: '05', icon: 'key', label: 'Ключ' },
+  { n: '05', icon: 'keyline', label: 'Ключ' },
   { n: '06', icon: 'confirmed', label: 'Результат' },
 ]
 
