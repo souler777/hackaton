@@ -106,7 +106,7 @@ async function invite() {
           <section v-reveal="1" class="card card--blue tile">
             <p class="eyebrow">{{ key ? 'Активный ключ' : 'Ключ' }}</p>
             <div class="pp__key">
-              <UiIcon name="key" :size="76" />
+              <UiIcon name="key" :size="112" />
               <span class="caps">{{ key ? `K—${key.id.slice(-4).toUpperCase()}` : 'Свободен' }}</span>
             </div>
             <template v-if="key">
@@ -193,14 +193,21 @@ async function invite() {
   align-self: start;
   width: 168px;
   height: 168px;
-  padding: 18px;
+  padding: 10px 12px 14px;
   border-radius: 22px;
   background: var(--dark);
   color: var(--accent);
 }
 
+.pp__key :deep(.ico-key) {
+  align-self: center;
+}
+
 .pp__key :deep(img) {
   animation: float 4s ease-in-out infinite;
+  filter:
+    drop-shadow(0 0 6px rgba(196, 232, 255, 0.9))
+    drop-shadow(0 0 16px rgba(90, 168, 255, 0.55));
 }
 
 .pp__key .caps {
