@@ -105,15 +105,17 @@ async function invite() {
 
           <section v-reveal="1" class="card card--blue tile pp__keycard">
             <p class="eyebrow">{{ key ? 'Активный ключ' : 'Ключ' }}</p>
-            <div class="pp__key">
-              <UiIcon name="key" :size="112" />
-              <span class="caps">{{ key ? `K—${key.id.slice(-4).toUpperCase()}` : 'Свободен' }}</span>
+            <div class="pp__stage">
+              <div class="pp__key">
+                <UiIcon name="key" :size="132" />
+                <span class="caps">{{ key ? `K—${key.id.slice(-4).toUpperCase()}` : 'Свободен' }}</span>
+              </div>
+              <div v-if="key" class="pp__foot">
+                <p class="caps">Осталось</p>
+                <UiCountdown :to="key.expiresAt" compact />
+              </div>
+              <p v-else class="pp__free">Активных ключей нет — ключ свободен.</p>
             </div>
-            <div v-if="key" class="pp__time">
-              <p class="caps muted">Осталось</p>
-              <UiCountdown :to="key.expiresAt" compact />
-            </div>
-            <p v-else class="pp__free">Активных ключей нет — ключ свободен.</p>
           </section>
 
           <section v-reveal="2" class="card card--dark tile">
@@ -187,41 +189,62 @@ async function invite() {
 }
 
 .pp__keycard {
-  gap: 18px;
+  gap: 14px;
 }
 
-.pp__keycard .pp__key {
-  align-self: center;
+.pp__stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+  min-height: 280px;
+  padding: 16px 16px 18px;
+  border-radius: 22px;
+  background: var(--dark);
+  color: #fff;
 }
 
 .pp__key {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  width: min(168px, 100%);
-  height: 168px;
-  padding: 10px 12px 14px;
-  border-radius: 22px;
-  background: var(--dark);
-  color: var(--accent);
+  align-items: center;
+  gap: 8px;
 }
 
-.pp__time {
-  align-self: stretch;
-  margin-top: auto;
-  padding: 16px 18px;
-  border-radius: 18px;
-  background: #fff;
-  color: var(--ink);
-}
-
-.pp__time .caps {
-  margin: 0 0 8px;
-}
-
+.pp__foot .caps,
 .pp__free {
-  align-self: stretch;
-  margin: auto 0 0;
+  margin: 0 0 6px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.pp__stage :deep(.cd) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  column-gap: 12px;
+  color: #fff;
+}
+
+.pp__stage :deep(.cd__days) {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: 72px;
+}
+
+.pp__stage :deep(.cd > .caps) {
+  grid-column: 1;
+  grid-row: 2;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.pp__stage :deep(.cd__clock) {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  justify-self: end;
+  margin: 0;
+  color: #fff;
 }
 
 .pp__key :deep(.ico-key) {
