@@ -199,8 +199,7 @@ async function invite() {
   color: var(--accent);
 }
 
-.pp__key :deep(svg) {
-  stroke-width: 2.6;
+.pp__key :deep(img) {
   animation: float 4s ease-in-out infinite;
 }
 

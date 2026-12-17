@@ -10,7 +10,6 @@ const PATHS: Record<string, string> = {
   confirmed: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16M8.4 12.2 11 14.8 15.6 9.6',
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M18 6L6 18',
-  key: 'M14.5 9.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM13.4 12.4 20 19M17 16l2-2M15 14l1.5-1.5',
   chart: 'M4 20h16M7 16v-5M12 16V6M17 16v-8',
   code: 'M9 8 5 12l4 4M15 8l4 4-4 4M13.5 6.5l-3 11',
   files: 'M6 9.2h7.2A1.8 1.8 0 0 1 15 11v7.2A1.8 1.8 0 0 1 13.2 20H6a1.8 1.8 0 0 1-1.8-1.8V11A1.8 1.8 0 0 1 6 9.2ZM10 6h7.2A1.8 1.8 0 0 1 19 7.8V15a1.8 1.8 0 0 1-1.8 1.8H10A1.8 1.8 0 0 1 8.2 15V7.8A1.8 1.8 0 0 1 10 6ZM11.2 10h4.2M11.2 12.6h4.2M11.2 15.2h4.2',
@@ -38,10 +37,23 @@ const PATHS: Record<string, string> = {
 }
 
 const d = computed(() => PATHS[props.name] || PATHS.spark)
+const keyPx = computed(() => {
+  const n = typeof props.size === 'number' ? props.size : parseFloat(String(props.size))
+  return Number.isFinite(n) ? n : 20
+})
 </script>
 
 <template>
+  <span
+    v-if="name === 'key'"
+    class="ico-key"
+    :class="{ 'is-plate': keyPx <= 36 }"
+    :style="{ width: `${keyPx}px`, height: `${keyPx}px` }"
+  >
+    <img src="/key-mark.png" alt="" />
+  </span>
   <svg
+    v-else
     :width="size"
     :height="size"
     viewBox="0 0 24 24"
@@ -55,3 +67,25 @@ const d = computed(() => PATHS[props.name] || PATHS.spark)
     <path :d="d" />
   </svg>
 </template>
+
+<style scoped>
+.ico-key {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  vertical-align: middle;
+}
+
+.ico-key img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ico-key.is-plate {
+  box-sizing: border-box;
+  padding: 8%;
+  border-radius: 28%;
+  background: #f4f1ea;
+}
+</style>

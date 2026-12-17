@@ -199,15 +199,7 @@ function forDevelopers() {
       <!-- key -->
       <section id="key" v-reveal class="card card--blue card--hero land__key">
         <div class="land__keytile">
-          <svg class="land__keymark" viewBox="0 0 64 104" fill="currentColor" aria-hidden="true">
-            <path
-              fill-rule="evenodd"
-              d="M32 4a22 22 0 1 0 0 44 22 22 0 1 0 0-44zm0 12a10 10 0 1 1 0 20 10 10 0 1 1 0-20z"
-            />
-            <rect x="25.5" y="42" width="13" height="54" rx="6.5" />
-            <rect x="36" y="64" width="18" height="7" rx="2.5" />
-            <rect x="36" y="78" width="12" height="7" rx="2.5" />
-          </svg>
+          <img class="land__keymark" src="/key-mark.png" alt="" />
           <span class="caps">K—0482</span>
         </div>
         <div>
@@ -674,8 +666,9 @@ function forDevelopers() {
 }
 
 .land__keymark {
-  width: 88px;
-  height: auto;
+  width: 120px;
+  height: 120px;
+  object-fit: contain;
   align-self: center;
   animation: float 4s ease-in-out infinite;
 }
@@ -755,7 +748,8 @@ function forDevelopers() {
     width: 200px;
   }
   .land__keymark {
-    width: 62px;
+    width: 88px;
+    height: 88px;
   }
   .land__modules {
     grid-template-columns: minmax(0, 1fr);
