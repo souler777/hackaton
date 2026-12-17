@@ -200,9 +200,7 @@ async function invite() {
   gap: 18px;
   width: 100%;
   min-height: 280px;
-  padding: 16px 16px 18px;
-  border-radius: 22px;
-  background: var(--dark);
+  padding: 4px 2px 0;
   color: #fff;
 }
 
