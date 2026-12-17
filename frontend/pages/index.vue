@@ -122,20 +122,20 @@ function forDevelopers() {
       <!-- platform -->
       <section id="platform" class="card card--hero land__platform">
         <p v-reveal class="eyebrow">01 / Платформа</p>
-        <div class="grid-2" style="align-items: end; gap: 32px">
+        <div class="land__platform-grid">
           <h2 v-reveal class="display display--md">Не биржа.<br />Экосистема<br />результатов.</h2>
-          <div v-reveal="2">
+          <div v-reveal="2" class="land__platform-side">
             <p class="land__text">
               AI помогает описать задачу, сверить бюджет и сроки, подобрать проверенных исполнителей и проверить результат.
             </p>
-            <div class="grid-2" style="margin-top: 28px">
+            <div class="land__stats">
               <div>
-                <span class="big-num text-accent"><UiCountUp :value="92" />%</span>
-                <p class="small muted">средняя полнота AI-техзадания</p>
+                <span class="land__stat text-accent"><UiCountUp :value="92" />%</span>
+                <p>средняя полнота AI-техзадания</p>
               </div>
               <div>
-                <span class="big-num"><UiCountUp :value="30" /></span>
-                <p class="small muted">дней действует ключ категории</p>
+                <span class="land__stat"><UiCountUp :value="30" /></span>
+                <p>дней действует ключ категории</p>
               </div>
             </div>
           </div>
@@ -489,11 +489,57 @@ function forDevelopers() {
   font-size: 20px;
 }
 
+.land__platform {
+  overflow: visible;
+}
+
+.land__platform-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 28px 40px;
+  align-items: end;
+}
+
+.land__platform .display {
+  font-size: clamp(34px, 3.6vw, 52px);
+  overflow-wrap: break-word;
+}
+
+.land__platform-side {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
 .land__text {
   margin: 0;
-  font-size: clamp(18px, 1.8vw, 24px);
+  font-size: clamp(16px, 1.4vw, 18px);
   line-height: 1.35;
   letter-spacing: -0.02em;
+}
+
+.land__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+}
+
+.land__stat {
+  display: block;
+  font-family: 'SF Pro Expanded', 'Manrope', system-ui, sans-serif;
+  font-size: clamp(40px, 4vw, 56px);
+  font-weight: 600;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+}
+
+.land__stats p {
+  max-width: 16ch;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 .land__who {
@@ -755,6 +801,9 @@ function forDevelopers() {
     height: 108px;
   }
   .land__modules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .land__platform-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
