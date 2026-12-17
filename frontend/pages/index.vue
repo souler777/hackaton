@@ -259,6 +259,14 @@ function forDevelopers() {
 </template>
 
 <style scoped>
+.land {
+  /* The front-branch landing: Unbounded for titles, Manrope for the rest.
+     Cabinets stay on SF Pro Expanded. */
+  --font: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Unbounded', 'Manrope', system-ui, sans-serif;
+  font-family: var(--font);
+}
+
 .land__navwrap {
   position: sticky;
   top: 0;
