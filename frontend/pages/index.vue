@@ -18,10 +18,10 @@ const ticker = ['AI-проверка задачи', 'Проверенные на
 const modules = [
   { n: '01', icon: 'spark', label: 'AI-анализ' },
   { n: '02', icon: 'doc', label: 'Техзадание' },
-  { n: '03', icon: 'search', label: 'Подбор' },
-  { n: '04', icon: 'chat', label: 'Чат' },
+  { n: '03', icon: 'search', label: 'Matching' },
+  { n: '04', icon: 'chat', label: 'Пилот' },
   { n: '05', icon: 'key', label: 'Ключ' },
-  { n: '06', icon: 'confirmed', label: 'Подтверждено' },
+  { n: '06', icon: 'confirmed', label: 'Результат' },
 ]
 
 const process = [
@@ -134,8 +134,8 @@ function forDevelopers() {
                 <p class="small muted">средняя полнота AI-техзадания</p>
               </div>
               <div>
-                <span class="big-num"><UiCountUp :value="14" /></span>
-                <p class="small muted">дней действует ключ на боль</p>
+                <span class="big-num"><UiCountUp :value="30" /></span>
+                <p class="small muted">дней действует ключ категории</p>
               </div>
             </div>
           </div>
@@ -149,8 +149,8 @@ function forDevelopers() {
           <div class="land__who-body">
             <ol class="land__steps">
               <li><b>01</b> Составьте ТЗ с AI</li>
-              <li><b>02</b> Найдите проверенного исполнителя</li>
-              <li><b>03</b> Примите результат по цифрам</li>
+              <li><b>02</b> Найдите проверенных разработчиков</li>
+              <li><b>03</b> Измерьте эффект на пилоте</li>
             </ol>
             <div class="land__art land__art--dark">
               <UiIcon name="doc" :size="34" />
@@ -165,9 +165,9 @@ function forDevelopers() {
           <h2 class="display display--md">Докажите<br />экспертизу<br />на деле.</h2>
           <div class="land__who-body">
             <ol class="land__steps land__steps--blue">
-              <li><b>01</b> Подтвердите опыт кодом и кейсами</li>
+              <li><b>01</b> Подтвердите опыт проектами</li>
               <li><b>02</b> Получайте подходящие задачи</li>
-              <li><b>03</b> Получайте ключ за результат</li>
+              <li><b>03</b> Получайте ключи за успешные пилоты</li>
             </ol>
             <div class="land__art land__art--light">
               <span class="land__code">&lt;/&gt;</span>
@@ -183,7 +183,7 @@ function forDevelopers() {
       <!-- modules -->
       <section v-reveal class="card card--dark card--hero land__modules">
         <div>
-          <p class="eyebrow">System / 06 modules</p>
+          <p class="eyebrow">System / 05 modules</p>
           <h2 class="display display--md">Одна система.<br />Весь путь.</h2>
           <p class="lead" style="color: var(--on-dark-muted)">AI проверяет каждый этап: от описания задачи до результата.</p>
         </div>
@@ -260,11 +260,27 @@ function forDevelopers() {
 
 <style scoped>
 .land {
-  /* The front-branch landing: Unbounded for titles, Manrope for the rest.
-     Cabinets stay on SF Pro Expanded. */
-  --font: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Unbounded', 'Manrope', system-ui, sans-serif;
-  font-family: var(--font);
+  /* Figma 1HfdlMktRebypGlxQPrj4D, frame «Главная»: SF Pro Expanded, tight display. */
+  font-family: 'SF Pro Expanded', 'Manrope', system-ui, sans-serif;
+}
+
+.land :deep(.display),
+.land .display,
+.land__path-title {
+  font-family: 'SF Pro Expanded', 'Manrope', system-ui, sans-serif;
+  font-weight: 600;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+
+.land :deep(.display--md) {
+  font-size: clamp(36px, 4.8vw, 72px);
+}
+
+.land :deep(.big-num) {
+  font-family: 'SF Pro Expanded', 'Manrope', system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.06em;
 }
 
 .land__navwrap {
@@ -349,7 +365,8 @@ function forDevelopers() {
 }
 
 .land__title {
-  font-size: clamp(42px, 8vw, 112px);
+  font-size: clamp(44px, 6.2vw, 84px);
+  line-height: 0.88;
 }
 
 .land__hero-lead {
