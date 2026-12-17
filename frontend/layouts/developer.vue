@@ -32,7 +32,7 @@ onBeforeUnmount(() => {
     <main class="container shell__main">
       <slot />
     </main>
-    <AppFooter home="/developer" />
+    <AppFooter />
   </div>
 </template>
 

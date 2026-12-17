@@ -31,7 +31,7 @@ onBeforeUnmount(() => {
     <main class="container shell__main">
       <slot />
     </main>
-    <AppFooter home="/entrepreneur" />
+    <AppFooter />
   </div>
 </template>
 

@@ -1,12 +1,11 @@
 <script setup lang="ts">
-defineProps<{ home?: string }>()
 const year = new Date().getFullYear()
 </script>
 
 <template>
   <footer class="container">
     <div class="foot">
-      <UiLogo :to="home || '/'" dark />
+      <UiLogo to="/" dark />
       <p>AI-платформа для решения<br />бизнес-задач</p>
       <span>© {{ year }} / Краснодар</span>
     </div>
