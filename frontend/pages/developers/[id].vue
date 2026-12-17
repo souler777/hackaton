@@ -103,17 +103,17 @@ async function invite() {
             <p v-if="!cats.length" class="muted">Компетенции появятся после проверки доказательств.</p>
           </section>
 
-          <section v-reveal="1" class="card card--blue tile">
+          <section v-reveal="1" class="card card--blue tile pp__keycard">
             <p class="eyebrow">{{ key ? 'Активный ключ' : 'Ключ' }}</p>
             <div class="pp__key">
               <UiIcon name="key" :size="112" />
               <span class="caps">{{ key ? `K—${key.id.slice(-4).toUpperCase()}` : 'Свободен' }}</span>
             </div>
-            <template v-if="key">
-              <p class="caps" style="margin: 0">{{ key.painLabel }}</p>
+            <div v-if="key" class="pp__time">
+              <p class="caps muted">Осталось</p>
               <UiCountdown :to="key.expiresAt" compact />
-            </template>
-            <p v-else style="margin: 0">Активных ключей нет — ключ свободен.</p>
+            </div>
+            <p v-else class="pp__free">Активных ключей нет — ключ свободен.</p>
           </section>
 
           <section v-reveal="2" class="card card--dark tile">
@@ -186,17 +186,42 @@ async function invite() {
   line-height: 1;
 }
 
+.pp__keycard {
+  gap: 18px;
+}
+
+.pp__keycard .pp__key {
+  align-self: center;
+}
+
 .pp__key {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  align-self: start;
-  width: 168px;
+  width: min(168px, 100%);
   height: 168px;
   padding: 10px 12px 14px;
   border-radius: 22px;
   background: var(--dark);
   color: var(--accent);
+}
+
+.pp__time {
+  align-self: stretch;
+  margin-top: auto;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.pp__time .caps {
+  margin: 0 0 8px;
+}
+
+.pp__free {
+  align-self: stretch;
+  margin: auto 0 0;
 }
 
 .pp__key :deep(.ico-key) {

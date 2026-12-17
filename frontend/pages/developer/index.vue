@@ -92,7 +92,6 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
             <img class="key-ico" src="/key-mark.png" alt="" />
             <span class="caps">K—{{ key.id.slice(-4).toUpperCase() }}</span>
           </div>
-          <p class="caps" style="margin: 0">{{ key.painLabel }}</p>
           <div class="dh__timer">
             <UiCountdown :to="key.expiresAt" compact />
           </div>
