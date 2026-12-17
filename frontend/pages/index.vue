@@ -659,18 +659,21 @@ function forDevelopers() {
   flex-direction: column;
   justify-content: space-between;
   height: 220px;
-  padding: 22px;
+  padding: 12px 14px 16px;
   border-radius: 22px;
   background: var(--dark);
   color: var(--accent);
 }
 
 .land__keymark {
-  width: 120px;
-  height: 120px;
+  width: 160px;
+  height: 160px;
   object-fit: contain;
   align-self: center;
   animation: float 4s ease-in-out infinite;
+  filter:
+    drop-shadow(0 0 6px rgba(196, 232, 255, 0.9))
+    drop-shadow(0 0 16px rgba(90, 168, 255, 0.55));
 }
 
 .land__keytile .caps {
@@ -748,8 +751,8 @@ function forDevelopers() {
     width: 200px;
   }
   .land__keymark {
-    width: 88px;
-    height: 88px;
+    width: 108px;
+    height: 108px;
   }
   .land__modules {
     grid-template-columns: minmax(0, 1fr);

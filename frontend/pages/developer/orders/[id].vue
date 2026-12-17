@@ -112,7 +112,10 @@ async function check() {
           </button>
         </section>
         <section class="card tile" :class="order.access === 'locked-by-other' ? 'card--dark' : 'card--blue'">
-          <UiIcon :name="order.access === 'locked-by-other' ? 'lock' : 'key'" :size="54" class="od__key" />
+          <div v-if="order.access !== 'locked-by-other'" class="od__frame">
+            <UiIcon name="key" :size="96" class="od__key" />
+          </div>
+          <UiIcon v-else name="lock" :size="54" class="od__key" />
           <div>
             <p class="caps" style="margin: 0 0 6px">Ключ на такие задачи</p>
             <span class="big-num" style="font-size: 48px">{{ keyState.label }}</span>
@@ -254,8 +257,16 @@ async function check() {
   line-height: 1.45;
 }
 
+.od__frame {
+  display: grid;
+  place-items: center;
+  width: 132px;
+  height: 132px;
+  border-radius: 22px;
+  background: var(--dark);
+}
+
 .od__key {
-  stroke-width: 2.4;
   animation: float 4s ease-in-out infinite;
 }
 

@@ -88,7 +88,10 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
 
         <NuxtLink v-if="key" v-reveal="1" to="/developer/keys" class="card card--blue card--hover tile">
           <p class="eyebrow">Активный ключ · № {{ key.id.slice(-4).toUpperCase() }}</p>
-          <img class="key-ico" src="/key-mark.png" alt="" />
+          <div class="key-frame">
+            <img class="key-ico" src="/key-mark.png" alt="" />
+            <span class="caps">K—{{ key.id.slice(-4).toUpperCase() }}</span>
+          </div>
           <p class="caps" style="margin: 0">{{ key.painLabel }}</p>
           <div class="dh__timer">
             <UiCountdown :to="key.expiresAt" compact />
@@ -96,7 +99,10 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
         </NuxtLink>
         <section v-else v-reveal="1" class="card card--blue tile">
           <p class="eyebrow">Ключ</p>
-          <img class="key-ico" src="/key-mark.png" alt="" />
+          <div class="key-frame">
+            <img class="key-ico" src="/key-mark.png" alt="" />
+            <span class="caps">Свободен</span>
+          </div>
           <p style="margin: 0">Выполните работу, которую примет заказчик, — получите ключ на такие задачи на 14 дней.</p>
         </section>
       </div>
@@ -199,13 +205,30 @@ const digest = computed(() => dev.digest.filter((d) => d.type !== 'role_swap_pen
   color: #fff;
 }
 
+.key-frame {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 168px;
+  height: 168px;
+  padding: 10px 12px 14px;
+  border-radius: 22px;
+  background: var(--dark);
+}
+
+.key-frame .caps {
+  color: #fff;
+}
+
 .key-ico {
-  width: 120px;
-  height: 120px;
+  width: 112px;
+  height: 112px;
   object-fit: contain;
-  object-position: left center;
-  align-self: flex-start;
+  align-self: center;
   animation: float 4s ease-in-out infinite;
+  filter:
+    drop-shadow(0 0 6px rgba(196, 232, 255, 0.9))
+    drop-shadow(0 0 16px rgba(90, 168, 255, 0.55));
 }
 
 .dh__timer {

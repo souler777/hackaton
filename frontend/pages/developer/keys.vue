@@ -49,7 +49,7 @@ async function revoke(id: string) {
     <template v-else>
       <section v-if="active" class="card card--blue card--hero kb">
         <div class="kb__tile">
-          <UiIcon name="key" :size="84" class="kb__ico" />
+          <UiIcon name="key" :size="148" class="kb__ico" />
           <span class="caps">K—{{ active.id.slice(-4).toUpperCase() }}</span>
         </div>
         <div>
@@ -116,13 +116,13 @@ async function revoke(id: string) {
   flex-direction: column;
   justify-content: space-between;
   height: 220px;
-  padding: 22px;
+  padding: 12px 14px 16px;
   border-radius: 22px;
   background: var(--dark);
 }
 
 .kb__ico {
-  stroke-width: 2.4;
+  align-self: center;
   animation: float 4s ease-in-out infinite;
 }
 
@@ -176,8 +176,12 @@ async function revoke(id: string) {
     grid-template-columns: minmax(0, 1fr);
   }
   .kb__tile {
-    height: 150px;
-    width: 200px;
+    height: 168px;
+    width: 168px;
+  }
+  .kb__ico {
+    width: 108px !important;
+    height: 108px !important;
   }
   .kl {
     grid-template-columns: repeat(3, minmax(0, 1fr));

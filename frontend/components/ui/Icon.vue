@@ -41,16 +41,20 @@ const keyPx = computed(() => {
   const n = typeof props.size === 'number' ? props.size : parseFloat(String(props.size))
   return Number.isFinite(n) ? n : 20
 })
+const keyGlow = computed(() => {
+  const blur = Math.min(8, Math.max(1, Math.round(keyPx.value * 0.05)))
+  const wide = Math.min(18, Math.max(3, Math.round(keyPx.value * 0.14)))
+  return `drop-shadow(0 0 ${blur}px rgba(196, 232, 255, 0.9)) drop-shadow(0 0 ${wide}px rgba(90, 168, 255, 0.55))`
+})
 </script>
 
 <template>
   <span
     v-if="name === 'key'"
     class="ico-key"
-    :class="{ 'is-plate': keyPx <= 36 }"
     :style="{ width: `${keyPx}px`, height: `${keyPx}px` }"
   >
-    <img src="/key-mark.png" alt="" />
+    <img src="/key-mark.png" alt="" :style="{ filter: keyGlow }" />
   </span>
   <svg
     v-else
@@ -80,12 +84,5 @@ const keyPx = computed(() => {
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-
-.ico-key.is-plate {
-  box-sizing: border-box;
-  padding: 8%;
-  border-radius: 28%;
-  background: #f4f1ea;
 }
 </style>

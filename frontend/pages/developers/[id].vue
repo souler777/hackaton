@@ -205,9 +205,6 @@ async function invite() {
 
 .pp__key :deep(img) {
   animation: float 4s ease-in-out infinite;
-  filter:
-    drop-shadow(0 0 6px rgba(196, 232, 255, 0.9))
-    drop-shadow(0 0 16px rgba(90, 168, 255, 0.55));
 }
 
 .pp__key .caps {
