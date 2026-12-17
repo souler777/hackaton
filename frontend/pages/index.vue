@@ -265,16 +265,22 @@ function forDevelopers() {
 }
 
 .land :deep(.display),
-.land .display,
-.land__path-title {
+.land .display {
   font-family: 'SF Pro Expanded', 'Manrope', system-ui, sans-serif;
+  font-size: 80.5px;
   font-weight: 600;
-  line-height: 0.9;
-  letter-spacing: -0.05em;
+  line-height: 0.89;
+  letter-spacing: -0.06em;
 }
 
-.land :deep(.display--md) {
-  font-size: clamp(36px, 4.8vw, 72px);
+.land .land__title {
+  max-width: 676px;
+  color: #151515;
+}
+
+.land .card--dark .display,
+.land .card--blue .display {
+  color: inherit;
 }
 
 .land :deep(.big-num) {
@@ -365,8 +371,9 @@ function forDevelopers() {
 }
 
 .land__title {
-  font-size: clamp(44px, 6.2vw, 84px);
-  line-height: 0.88;
+  font-size: 80.5px;
+  line-height: 0.89;
+  letter-spacing: -0.06em;
 }
 
 .land__hero-lead {
@@ -777,6 +784,9 @@ function forDevelopers() {
 }
 
 @media (max-width: 760px) {
+  .land .display {
+    font-size: 40px;
+  }
   .land__hero-head {
     grid-template-columns: minmax(0, 1fr);
   }
