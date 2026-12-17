@@ -77,7 +77,7 @@ function addCustom() {
 <template>
   <header class="nav-wrap container">
     <div class="nav">
-      <UiLogo :to="home" pill />
+      <UiLogo to="/" pill />
 
       <nav class="nav__links" :class="{ 'is-open': open }" aria-label="Разделы кабинета">
         <NuxtLink
