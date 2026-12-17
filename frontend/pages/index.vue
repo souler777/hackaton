@@ -267,20 +267,22 @@ function forDevelopers() {
 .land :deep(.display),
 .land .display {
   font-family: 'SF Pro Expanded', 'Manrope', system-ui, sans-serif;
-  font-size: 80.5px;
   font-weight: 600;
-  line-height: 0.89;
-  letter-spacing: -0.06em;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
 }
 
 .land .land__title {
-  max-width: 676px;
+  max-width: 1062px;
+  font-size: 80.5px;
+  line-height: 0.89;
+  letter-spacing: -0.06em;
   color: #151515;
 }
 
-.land .card--dark .display,
-.land .card--blue .display {
-  color: inherit;
+.land__who .display {
+  font-size: clamp(32px, 3vw, 46px);
+  overflow-wrap: break-word;
 }
 
 .land :deep(.big-num) {
@@ -372,8 +374,6 @@ function forDevelopers() {
 
 .land__title {
   font-size: 80.5px;
-  line-height: 0.89;
-  letter-spacing: -0.06em;
 }
 
 .land__hero-lead {
